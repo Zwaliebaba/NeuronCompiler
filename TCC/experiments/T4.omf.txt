@@ -1,0 +1,44 @@
+THEADR len   6 t4.c
+COMENT len  29 attr 00 class 00: 19 54 43 38 36 20 42 6f 72 6c 61 6e 64 20 54 75 72 62 6f 20 43 20 32 2e 30 20
+COMENT len  12 attr 00 class E9: a9 3d 81 5d 04 74 34 2e 63
+COMENT len   3 attr 00 class E9: 
+LNAMES len  47 1:, 2:_TEXT, 3:CODE, 4:_DATA, 5:DATA, 6:_BSS, 7:BSS, 8:DGROUP, 9:DGROUP
+SEGDEF len   7 acbp 28 (align 1 comb 2 big 0) len 01B8 name _TEXT class CODE ovl 1
+SEGDEF len   7 acbp 48 (align 2 comb 2 big 0) len 0000 name _DATA class DATA ovl 1
+SEGDEF len   7 acbp 48 (align 2 comb 2 big 0) len 003C name _BSS class BSS ovl 1
+GRPDEF len   6 DGROUP = segs [2, 3]
+PUBDEF len  13 grp 0 seg 1: _small@019C
+PUBDEF len  11 grp 0 seg 1: _big@0000
+PUBDEF len  11 grp 1 seg 3: _g29@003A
+PUBDEF len  11 grp 1 seg 3: _g19@0038
+PUBDEF len  11 grp 1 seg 3: _g28@0036
+PUBDEF len  11 grp 1 seg 3: _g18@0034
+PUBDEF len  11 grp 1 seg 3: _g27@0032
+PUBDEF len  11 grp 1 seg 3: _g17@0030
+PUBDEF len  11 grp 1 seg 3: _g26@002E
+PUBDEF len  11 grp 1 seg 3: _g16@002C
+PUBDEF len  11 grp 1 seg 3: _g25@002A
+PUBDEF len  11 grp 1 seg 3: _g15@0028
+PUBDEF len  11 grp 1 seg 3: _g24@0026
+PUBDEF len  11 grp 1 seg 3: _g14@0024
+PUBDEF len  11 grp 1 seg 3: _g23@0022
+PUBDEF len  11 grp 1 seg 3: _g13@0020
+PUBDEF len  11 grp 1 seg 3: _g22@001E
+PUBDEF len  11 grp 1 seg 3: _g12@001C
+PUBDEF len  11 grp 1 seg 3: _g21@001A
+PUBDEF len  11 grp 1 seg 3: _g11@0018
+PUBDEF len  10 grp 1 seg 3: _g9@0016
+PUBDEF len  11 grp 1 seg 3: _g20@0014
+PUBDEF len  11 grp 1 seg 3: _g10@0012
+PUBDEF len  10 grp 1 seg 3: _g8@0010
+PUBDEF len  10 grp 1 seg 3: _g7@000E
+PUBDEF len  10 grp 1 seg 3: _g6@000C
+PUBDEF len  10 grp 1 seg 3: _g5@000A
+PUBDEF len  10 grp 1 seg 3: _g4@0008
+PUBDEF len  10 grp 1 seg 3: _g3@0006
+PUBDEF len  10 grp 1 seg 3: _g2@0004
+PUBDEF len  10 grp 1 seg 3: _g1@0002
+PUBDEF len  10 grp 1 seg 3: _g0@0000
+LEDATA len 444 seg 1 off 0000: 55 8b ec 56 8b 76 04 83 fe 05 7f 03 e9 86 01 8b c6 ba 03 00 f7 e2 03 06 00 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 02 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 04 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 06 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 08 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 0a 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 0c 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 0e 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 10 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 16 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 12 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 18 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 1c 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 20 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 24 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 28 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 2c 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 30 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 34 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 38 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 14 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 1a 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 1e 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 22 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 26 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 2a 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 2e 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 32 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 36 00 8b f0 8b c6 ba 03 00 f7 e2 03 06 3a 00 8b f0 8b c6 eb 00 5e 5d c3 55 8b ec 56 8b 76 04 83 fe 05 7e 09 8b c6 ba 03 00 f7 e2 8b f0 8b c6 eb 00 5e 5d c3
+FIXUPP len 151 c5 91 14 01 03 c5 84 14 01 03 c5 77 14 01 03 c5 6a 14 01 03 c5 5d 14 01 03 c5 50 14 01 03 c5 43 14 01 03 c5 36 14 01 03 c5 29 14 01 03 c5 1c 14 01 03 c5 0f 14 01 03 c5 02 14 01 03 c4 f5 14 01 03 c4 e8 14 01 03 c4 db 14 01 03 c4 ce 14 01 03 c4 c1 14 01 03 c4 b4 14 01 03 c4 a7 14 01 03 c4 9a 14 01 03 c4 8d 14 01 03 c4 80 14 01 03 c4 73 14 01 03 c4 66 14 01 03 c4 59 14 01 03 c4 4c 14 01 03 c4 3f 14 01 03 c4 32 14 01 03 c4 25 14 01 03 c4 18 14 01 03
+MODEND len   2 00

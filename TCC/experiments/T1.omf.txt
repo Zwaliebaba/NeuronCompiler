@@ -1,0 +1,12 @@
+THEADR len   6 t1.c
+COMENT len  29 attr 00 class 00: 19 54 43 38 36 20 42 6f 72 6c 61 6e 64 20 54 75 72 62 6f 20 43 20 32 2e 30 20
+COMENT len  12 attr 00 class E9: fc 3c 81 5d 04 74 31 2e 63
+COMENT len   3 attr 00 class E9: 
+LNAMES len  47 1:, 2:_TEXT, 3:CODE, 4:_DATA, 5:DATA, 6:_BSS, 7:BSS, 8:DGROUP, 9:DGROUP
+SEGDEF len   7 acbp 28 (align 1 comb 2 big 0) len 000D name _TEXT class CODE ovl 1
+SEGDEF len   7 acbp 48 (align 2 comb 2 big 0) len 0000 name _DATA class DATA ovl 1
+SEGDEF len   7 acbp 48 (align 2 comb 2 big 0) len 0000 name _BSS class BSS ovl 1
+GRPDEF len   6 DGROUP = segs [2, 3]
+PUBDEF len  11 grp 0 seg 1: _add@0000
+LEDATA len  17 seg 1 off 0000: 55 8b ec 8b 46 04 03 46 06 eb 00 5d c3
+MODEND len   2 00

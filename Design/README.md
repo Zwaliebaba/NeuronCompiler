@@ -1,44 +1,41 @@
 # NeuronCompiler — Design
 
-NeuronCompiler (`ncc`) is a self-hosting C23 compiler, written in C23, that targets Windows on ARM64 and emits COFF object files consumed directly by `link.exe` from Visual Studio 2026 (MSVC toolset 14.50). It does not emit assembly for an external assembler and it does not ship a linker: the object file is the product.
+NeuronCompiler (`ncc`) is a small, fast, self-hosting C compiler for Windows on ARM64. It accepts C17 and grows towards C23, compiles each function in one pass from syntax trees straight to ARM64 instructions, and writes assembly text that an external assembler turns into COFF objects for the system linker.
 
-This directory is the living design. Documents are numbered in reading order; each one ends with the open items it raises. Contested points are collected in [16-open-questions.md](16-open-questions.md) so we can settle them explicitly rather than by drift.
+The architecture follows Turbo C 2.0 more than it follows modern optimizing compilers: no intermediate representation in the first version, per-function buffering of statements, a jump optimizer, a tree-walking code generator with a simple register allocator, and branch relaxation over a per-function instruction buffer. Turbo C compiled a real language in 640 KB with that design; the point here is a compiler that is small enough to understand completely, self-hosts early, and leaves a clean place to add an optimizer later.
+
+This directory is the living design. Documents are numbered in reading order; [10-decisions.md](10-decisions.md) is the decision log and holds every question that is still open.
 
 ## Documents
 
 | # | Document | Covers |
 |---|----------|--------|
-| 01 | [Goals, scope and risks](01-goals-scope-risks.md) | What "full C23" means here, conditional features, non-goals, risk register |
-| 02 | [Architecture](02-architecture.md) | Pipeline, components, source tree, core library conventions, determinism |
-| 03 | [Front end](03-frontend.md) | Source manager, lexer, preprocessor, parser, AST, semantic analysis, constant evaluation |
-| 04 | [MSVC compatibility](04-msvc-compatibility.md) | Data model, struct/bit-field layout, `__declspec`, keywords, intrinsics, predefined macros |
-| 05 | [IR and optimiser](05-ir-and-optimizer.md) | SSA IR, IR generation, pass pipeline, UB/aliasing/FP policy |
-| 06 | [ARM64 back end](06-arm64-backend.md) | Instruction selection, MIR, register allocation, frames, encoding |
-| 07 | [Windows ARM64 ABI](07-windows-arm64-abi.md) | Calling convention, variadics, HFAs, `_BitInt`, stack probing, TLS, dllimport |
-| 08 | [COFF object writer](08-coff-object-writer.md) | Sections, COMDATs, symbols, relocations, directives, bigobj |
-| 09 | [Unwind data and SEH](09-unwind-and-seh.md) | `.pdata`/`.xdata` generation, unwind verifier, `__try`/`__except`, `setjmp` |
-| 10 | [CodeView debug info](10-codeview.md) | `.debug$S`/`.debug$T`, line tables, types, variable locations |
-| 11 | [Runtime and headers](11-runtime-and-headers.md) | Compiler-provided headers, `libncrt`, UCRT gap handling |
-| 12 | [Driver and toolchain integration](12-driver-and-toolchain.md) | Command line, environment discovery, link.exe, MSBuild/CMake |
-| 13 | [Self-hosting and bootstrap](13-self-hosting-bootstrap.md) | Implementation dialect, bootstrap stages, reproducibility |
-| 14 | [Testing strategy](14-testing-strategy.md) | Conformance, ABI cross-testing, unwind and debug verification, fuzzing |
-| 15 | [Roadmap](15-roadmap.md) | Phases, exit criteria, effort estimate |
-| 16 | [Decisions and open questions](16-open-questions.md) | The decision log for questions raised by the design, plus anything still open |
+| 01 | [Goals and scope](01-goals-and-scope.md) | What the compiler is for, the language plan from C17 to C23, non-goals, risks |
+| 02 | [Architecture](02-architecture.md) | Pipeline, components, memory lifetimes, determinism, the seam for a later IR |
+| 03 | [Front end](03-front-end.md) | Lexer, preprocessor, parser, types, scopes, constant evaluation, layout |
+| 04 | [Code generation](04-code-generation.md) | Function buffer, jump optimizer, expression code generation, registers, branch relaxation |
+| 05 | [Windows ARM64 ABI](05-windows-arm64-abi.md) | Data model, calling convention, frames, unwind, stack probing |
+| 06 | [Assembly output](06-assembly-output.md) | Assembler, syntax, sections, symbols, unwind and line directives |
+| 07 | [Driver, runtime and headers](07-driver-runtime-headers.md) | Command line, assembling and linking, C library, compiler headers |
+| 08 | [Bootstrap and testing](08-bootstrap-and-testing.md) | Implementation dialect, bootstrap stages, test suites |
+| 09 | [Roadmap](09-roadmap.md) | Phases and exit criteria |
+| 10 | [Decisions](10-decisions.md) | Decision log and open questions |
 
 ## Baseline decisions
 
-These were fixed at the outset and the rest of the design assumes them.
+The first five were made by the owner on 2026-12-01 and the rest of the design assumes them. B-06 to B-08 are proposed by the design and are listed in [10-decisions.md](10-decisions.md) for confirmation.
 
 | ID | Decision | Consequence |
 |----|----------|-------------|
-| D-01 | Implementation language is C23, and the compiler self-hosts. | No C++ templates or RAII; a small in-house core library (arenas, vectors, hash maps, interning) is a first-class component. Stage-0 needs a C23-capable host compiler (Clang ≥ 18 or GCC ≥ 13, `-std=c2x`); MSVC `cl` is not a supported stage-0. |
-| D-02 | Optimisation target is an SSA mid-end of roughly -O1/-O2 class. | Typed SSA IR with block parameters, a classic scalar pipeline, inlining, linear-scan register allocation with splitting. No auto-vectorisation or LTO in v1. |
-| D-03 | The compiler must consume the real Windows SDK and UCRT headers. | An MSVC compatibility layer (layout, `__declspec`, intrinsics, `_MSC_VER`) is in scope from phase 2 and is the largest schedule risk. |
-| D-04 | CodeView debug info is part of v1. | Full `/Z7`-style `.debug$S`/`.debug$T` emission; `link.exe /DEBUG` produces the PDB, so we never write PDBs ourselves. |
-| D-05 | Single target: Windows ARM64 (`IMAGE_FILE_MACHINE_ARM64`, 0xAA64). | No retargetable back-end abstraction beyond what good engineering needs; ARM64EC and ARM64X are explicit non-goals. |
-| D-06 | Direct object emission; no external assembler. | The compiler owns instruction encoding, fixups and relocations. A `-S` listing exists for humans and for differential testing, not as a build path. |
-| D-07 | No build-time dependency other than a C23 compiler. | No Python, TableGen or CMake required to build `ncc`; tables are X-macros in C. |
+| B-01 | **Source language: C17, growing to C23.** | The first complete compiler is a C17 compiler (with C11's optional features left out, see 01 §3); C23 features are added in a planned order, cheapest first. |
+| B-02 | **Target: Windows on ARM64** (`aarch64-pc-windows-msvc`). | One back end. The data model, calling convention and unwind format are Microsoft's ARM64 ABI. |
+| B-03 | **Output: assembly text for an external assembler.** | `ncc` does not encode instructions or write COFF. The assembler does both, including unwind tables and line tables from directives. |
+| B-04 | **Implementation language: C, self-hosting.** | The compiler is written in the subset of C it compiles, built first by Clang or GCC, then by itself. |
+| B-05 | **Architecture: Turbo C style, then grow.** | One pass per function from trees to instructions, no IR in v1. Code quality comes from a jump optimizer, register variables, value tracking and peepholes, not from SSA. An IR can be inserted later at a defined seam (02 §6). |
+| B-06 | *Proposed:* LLVM's assembler (`clang -c` or `llvm-mc`), GNU syntax. | See 06 §1 and Q-01. |
+| B-07 | *Proposed:* link with `link.exe` and the UCRT. | See 07 §2 and Q-02. |
+| B-08 | *Proposed:* building `ncc` needs only a C compiler. | No Python, CMake or generators in the build. Tests may use other tools. See Q-03. |
 
 ## Status
 
-Design draft 2, November 2026: the open questions from draft 1 are decided (see [16-open-questions.md](16-open-questions.md)), except Q-19, which gets settled by inspecting `cl` output. The project stays private for now (Q-01). Claude implements and you review (Q-02). Phase 0 (the back-end tail: encoder, COFF, unwind, minimal CodeView) is implemented and tested on Linux; its Windows acceptance steps are pending, see [15-roadmap.md](15-roadmap.md) §4.
+Design draft 1, December 2026. Nothing is implemented. The previous design (an SSA optimizer writing COFF directly) is withdrawn; its documents and the phase-0 code are no longer in the working tree.

@@ -2,92 +2,104 @@
 
 ## 1. Pipeline
 
-`ncc` is a single executable. One invocation compiles one or more translation units sequentially; the driver parallelises across TUs by spawning processes (the `/MP` model), so the compiler core can stay single-threaded and deterministic.
+`ncc` compiles a translation unit in one pass. Declarations are processed as they are parsed. The body of each function is collected, then compiled to ARM64 instructions and written out before parsing continues with the next declaration. There is no intermediate representation between the syntax trees and machine instructions (B-05).
 
 ```mermaid
 flowchart LR
-    SRC[Source files] --> PP[Preprocessor<br/>token stream]
-    PP --> PARSE[Parser]
-    PARSE --> SEMA[Semantic analysis<br/>typed AST]
-    SEMA --> IRGEN[IR generation<br/>ABI lowering]
-    IRGEN --> SSA[SSA construction]
-    SSA --> OPT[Optimiser<br/>-O1 / -O2]
-    OPT --> ISEL[Instruction selection<br/>MIR, virtual regs]
-    ISEL --> RA[Register allocation]
-    RA --> FRAME[Frame finalisation<br/>prologue/epilogue]
-    FRAME --> LAYOUT[Block layout<br/>branch relaxation]
-    LAYOUT --> ENC[Encoder<br/>bytes + fixups]
-    ENC --> UNW[Unwind emitter<br/>.pdata/.xdata]
-    ENC --> CV[CodeView emitter<br/>.debug$S/.debug$T]
-    ENC --> COFF[COFF writer]
-    UNW --> COFF
-    CV --> COFF
-    COFF --> OBJ[.obj]
+    SRC[source files] --> LEX[lexer]
+    LEX --> PP[preprocessor<br/>macro expansion]
+    PP --> PARSE[parser + semantics]
+    PARSE -->|global declarations,<br/>initialized data| DATA[data emitter]
+    PARSE -->|function body| FB[function buffer<br/>statements of typed trees]
+    FB --> JO[jump optimizer]
+    JO --> CG[code generator<br/>trees to ARM64]
+    CG --> IB[instruction buffer]
+    IB --> PH[peephole, branch relaxation,<br/>frame and unwind]
+    PH --> ASM[assembly writer]
+    DATA --> ASM
+    ASM --> S[.s file]
+    S -.->|assembler| OBJ[.obj]
+    OBJ -.->|linker| EXE[.exe]
 ```
 
-The front end works on a whole translation unit. Everything from IR generation onward works one function at a time, in definition order, and releases that function's memory when its machine code, unwind data and debug records have been handed to the object writer. This bounds peak memory to "AST of the TU plus one function's IR and MIR", which matters for `windows.h`-sized inputs. The exceptions are inlining (needs callee IR, so callees are kept in IR form until the call graph says they are no longer needed) and internal-linkage functions that are never referenced (dropped before IR generation).
+The stages and where they come from:
 
-At `-O0` the optimiser is skipped, SSA construction is skipped (locals stay in stack slots, which is also what makes `-O0` debugging trivially correct), and a fast local register allocator replaces linear scan.
+| Stage | Input → output | Turbo C counterpart |
+|-------|----------------|---------------------|
+| Lexer, preprocessor | bytes → tokens | `next_token` with the preprocessor built in |
+| Parser, semantics | tokens → declarations and typed trees | recursive descent with interleaved semantics |
+| Function buffer | statements of one function | the statement list (`stmt_head`) |
+| Jump optimizer | function buffer → function buffer | `optimize_jumps` |
+| Code generator | trees → instructions | `gen_stmt_list`, `gen_expr_node`, `get_reg` |
+| Instruction buffer, relaxation | instructions → final instructions | the code queue and `code_resolve_and_emit` |
+| Assembly writer | instructions and data → text | the `-S` back end |
 
-## 2. Components
+Turbo C's second back end, the OMF writer, has no counterpart: the assembler does that job (B-03).
 
-| Component | Directory | Responsibility |
-|-----------|-----------|----------------|
-| core | `src/core` | Arenas, vectors, hash maps, string interning, bigint, diagnostics, source manager, file I/O, hashing (SHA-256 for CodeView checksums) |
-| lex / pp | `src/pp` | Lexer, macro expansion, conditional inclusion, `#embed`, include search, pragma dispatch |
-| parse | `src/parse` | Recursive-descent parser producing untyped syntax nodes with declarations resolved through the scope stack |
-| sema | `src/sema` | Types, declarations, conversions, constraint checking, constant evaluation, layout, attributes |
-| irgen | `src/irgen` | AST → IR, including calling-convention lowering |
-| ir | `src/ir` | IR data structures, builder, verifier, printer/parser (textual IR for tests) |
-| opt | `src/opt` | Analyses (dominators, loops, alias, call graph) and transformation passes |
-| arm64 | `src/target/arm64` | Instruction selection, MIR, register allocation, frame lowering, peepholes, encoder, `-S` printer |
-| unwind | `src/target/arm64/unwind` | Unwind-code generation, packing, verifier |
-| coff | `src/obj/coff` | Section/symbol/relocation model and serialiser, `.drectve`, bigobj |
-| codeview | `src/debug/codeview` | Type table and symbol stream emission |
-| driver | `src/driver` | Command line, environment discovery, TU scheduling, `link.exe` invocation |
-| headers | `include/` | Compiler-provided headers (`stdarg.h`, `stdatomic.h`, `stdbit.h`, overlays) |
-| runtime | `runtime/` | `libncrt.lib` sources |
-| tests | `tests/` | Test runner and suites ([14-testing-strategy.md](14-testing-strategy.md)) |
+## 2. Components and source layout
 
-Dependencies point strictly left to right in the pipeline, and `core` is below everything. In particular the back end never sees the AST, and the IR never refers to sema types; what IR generation needs from layout it copies into the IR (sizes, alignments, ABI classification).
+```text
+src/core/      arena, vectors, hash tables, string interning, diagnostics, OS layer
+src/front/     source manager, lexer, preprocessor, parser, types, scopes, constant folding, layout
+src/gen/       function buffer, jump optimizer, statement and expression code generation, registers
+src/arm64/     arm64.def instruction table, ABI, frame layout, instruction buffer, relaxation
+src/emit/      assembly writer: sections, symbols, data, unwind and line directives
+src/driver/    command line, running the assembler and linker
+include/       headers ncc ships (07 §4)
+runtime/       libncrt, compiled by ncc (07 §5)
+tests/
+```
 
-## 3. Core library conventions
+Dependencies point one way: `core` ← `front` ← `gen` → `arm64` → `emit`, and `driver` on top. Two rules keep the layers honest:
 
-The core library is the price of D-01 and is designed before anything else, because every later component's code quality depends on it.
+- `arm64` and `emit` never see syntax trees. They see instructions, symbols and data.
+- `gen` is the only component that knows both trees and instructions, which makes it the place where an IR would later go (§6).
 
-**Memory.** All long-lived allocation is arena-based. There are three lifetimes: the session arena (interned strings, file contents, the type table), the TU arena (AST, symbols), and the function arena (IR, MIR, liveness, scratch), reset after each function. Individual `free` is not used in the compiler proper. Arenas hand out memory in 64 KiB chunks from `VirtualAlloc`/`mmap` and support checkpoints for speculative work (e.g. tentative parsing of a type name).
+## 3. Memory
 
-**References are handles.** IR values, blocks, MIR instructions and virtual registers are 32-bit indices into per-function arrays, not pointers. This halves memory traffic, makes side tables (`vec` indexed by value id) trivial, and makes serialisation and printing deterministic. AST nodes may be pointers since the AST is immutable after sema.
+Three lifetimes, all arenas, no individual `free` in the compiler proper:
 
-**Containers.** `VEC(T)` is a macro-generated typed growable array; `HMAP(K,V)` is an open-addressing map with Robin Hood probing, generated per key/value pair via an include-with-parameters pattern (`#define HMAP_K ... #include "core/hmap.inc"`). Iteration order of hash maps must never influence output; anything that is emitted is sorted or kept in insertion order.
+| Lifetime | Holds | Released |
+|----------|-------|----------|
+| Session | identifiers, types, global symbols, macros, file contents | at exit |
+| Function | trees, statements, labels, local symbols, the instruction buffer | after each function is written |
+| Temporary | scratch for one operation (a string being built, a sort) | by the operation, with a mark and reset |
 
-**Strings.** All identifiers, file names and section names are interned into `Sym` handles. Comparison is integer comparison.
+This is Turbo C's design: TCC returns all its 1 KB arena chunks after every top-level declaration (`arena_release_all`). `ncc` does the same with larger chunks. The function arena is the main memory saving, and it makes leaks inside the code generator impossible by construction. Growable arrays that outlive a function (the global symbol list, the string-literal pool) use `realloc` through one wrapper.
 
-**Errors.** Diagnostics are collected with source ranges and a stable diagnostic id (`NC1234`), rendered in MSVC format (`file(line,col): error NC1234: ...`) so the VS error list and MSBuild parse them. Internal invariants use `nc_assert`, which is fatal and prints the compiler stack (we generate our own `.pdata`, so the stack walk doubles as a self-test).
+A translation unit is one session. `ncc` compiles each file in a fresh process, so no state is shared between files.
 
-**Tables as X-macros.** Instruction encodings, IR opcodes, intrinsic signatures, diagnostics, CodeView record kinds and keywords are each a single `*.def` file expanded in multiple places. This replaces TableGen (D-07).
+## 4. Determinism
 
-## 4. Determinism and reproducibility
+The output is a function of the input bytes, the command line and the `ncc` binary, and nothing else (G7):
 
-Output must be a pure function of the input bytes, the command line and the compiler binary. Concretely: the COFF `TimeDateStamp` is zero or a content hash (as with MSVC `/Brepro`); no hash table is iterated for output; symbol, section and type-record order follow source order; temporary names derive from per-function counters; absolute paths in debug info can be remapped (`/pathmap:`); `__DATE__`/`__TIME__` honour `SOURCE_DATE_EPOCH`. The bootstrap check (stage 2 objects byte-identical to stage 3) enforces this continuously.
+- No iteration over a hash table produces output. Everything emitted is in source order or sorted on a stable key.
+- No pointer value reaches the output or a sort key.
+- Labels and temporary names come from per-function counters.
+- `__DATE__` and `__TIME__` honor `SOURCE_DATE_EPOCH`.
+- No host dependence: no `long` in the compiler, its own decimal-to-binary conversion for floating-point literals, no locale, no `qsort` where equal keys can occur.
 
-## 5. Performance budget
+Assembly text makes determinism easy to check: two outputs are compared with `diff`.
 
-Design targets, measured on a 16-core Arm64 laptop class machine, single TU, warm cache:
+## 5. Errors
 
-| Workload | Target |
-|----------|--------|
-| Preprocess + parse + sema of `#include <windows.h>` (empty TU) | ≤ 150 ms |
-| `-O0` end to end, 10k-line TU | ≤ 300 ms |
-| `-O2` end to end, 10k-line TU | ≤ 1.5 s |
-| Peak memory, `-O2`, `sqlite3.c` amalgamation | ≤ 1 GiB |
+Errors in the user's program are diagnostics with a stable id from one table (`NC1001`…), printed in MSVC format, `file(line,col): error NC1001: message`, so that editors and MSBuild parse them. The parser recovers at statement and declaration boundaries and keeps going. After the first error, code generation stops but parsing continues, so a run reports as many real errors as it can.
 
-The `windows.h` number is the one that shapes design: it drives the multiple-include optimisation in the preprocessor, a fast keyword/identifier hash, lazy creation of declarations for never-referenced macros, and avoiding per-token heap allocation. Precompiled headers are deliberately not in v1; if the budget is missed, PCH (serialised TU arena) is the escape hatch, and the handle-based design makes it feasible.
+Errors in the compiler itself are assertions (`NC_ASSERT`, `NC_UNREACHABLE`), fatal in every build.
 
-## 6. Error recovery and robustness
+## 6. The seam for an optimizer
 
-The front end recovers from syntax errors at statement and declaration boundaries and continues to report errors; the back end is never run on a TU with errors. Fuzzing (§14) targets two properties: no crash on any input, and no IR verifier failure on any accepted input. The IR verifier runs after every pass in debug builds and after IR generation and before instruction selection in release builds.
+v1 has no IR. The design keeps one place where an IR can be inserted later without disturbing the rest:
 
-## Open items from this document
+```text
+v1:    function buffer ──► code generator ──► instruction buffer ──► relaxation ──► writer
+later: function buffer ──► IR builder ──► optimizer ──► instruction selection ──► instruction buffer ──► …
+```
 
-Whether to add in-process multi-threaded function codegen later (the function-at-a-time design allows it; v1 is single-threaded per process).
+To keep that seam real rather than theoretical:
+
+- The function buffer holds complete typed trees with every implicit conversion explicit, so an IR builder needs no access to the parser.
+- The instruction buffer's operands can name a virtual register as well as a physical one. v1's code generator uses physical registers only; a later register allocator would run over the same buffer.
+- Frame layout, prologue and epilogue, unwind directives, relaxation and the writer depend only on the instruction buffer, never on how it was filled.
+
+Whether the IR is ever built is decided at the end of phase 5, from measurements (09).

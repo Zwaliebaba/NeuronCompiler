@@ -1,0 +1,11 @@
+DOSBox version 0.74-3
+Copyright 2002-2019 DOSBox Team, published under GNU GPL.
+---
+CONFIG:Loading primary settings from config file C:\Users\zwali\AppData\Local\Temp\claude\e13f0aa35540a42e\96f60d16-515c-4ca4-b0f3-11211e8a1fbb\scratchpad\tccrun\run.conf
+MIDI:Opened device:win32
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT
