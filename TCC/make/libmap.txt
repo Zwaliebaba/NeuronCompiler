@@ -1,0 +1,132 @@
+IOERROR    code 1000:40cf size 3b data 0b14
+    1000:40cf __IOERROR
+    15b4:0b16 __dosErrorToSV
+    15b4:0b14 __doserrno
+EXIT       code 1000:410a size 30 data -
+    _DATA+2 __exitfopen
+    _DATA+4 __exitopen
+    _DATA+0 __exitbuf
+    1000:410b _exit
+SETARGV    code 1000:413a size fd data -
+    1000:4140 __setargv
+SETENVP    code 1000:4237 size 40 data -
+    1000:4237 __setenvp
+ATEXIT     code 1000:4277 size 26 data -
+    _DATA+0 __atexitcnt
+    _BSS+0 __atexittbl
+    1000:4277 _atexit
+FMALLOC    code 1000:429d size 306 data -
+    1000:4498 _farmalloc
+    _DATA+0 __first
+    _DATA+8 __rover
+    _DATA+4 __last
+    1000:429d _malloc
+    1000:42b0 __pull_free_block
+BRK        code 1000:45a3 size 24 data -
+    1000:45b5 _sbrk
+    1000:45a3 _brk
+FBRK       code 1000:45c7 size 150 data -
+    1000:469c __sbrk
+    1000:4655 __brk
+PADD       code 1000:4717 size 5b data -
+    1000:4744 PSUB@
+    1000:4717 PADD@
+PCMP       code 1000:4772 size 21 data -
+    1000:4772 PCMP@
+SETBLOCK   code 1000:4793 size 1e data -
+    1000:4793 _setblock
+OPENA      code 1000:47b1 size 4b data -
+    1000:47b1 __open
+CLOSEA     code 1000:47fc size 24 data -
+    1000:47fc __close
+READA      code 1000:4820 size 1e data -
+    1000:4820 __read
+LSEEK      code 1000:483e size 2b data -
+    1000:483e _lseek
+LXMUL      code 1000:4869 size 19 data -
+    1000:4869 LXMUL@
+UNLINK     code 1000:4882 size 1a data -
+    1000:4882 _unlink
+STRCAT     code 1000:489c size 42 data -
+    1000:489c _strcat
+STRLEN     code 1000:48de size 1b data -
+    1000:48de _strlen
+STRCMP     code 1000:48f9 size 32 data -
+    1000:48f9 _strcmp
+STRCPY     code 1000:492b size 29 data -
+    1000:492b _strcpy
+MEMCPY     code 1000:4954 size 26 data -
+    1000:4954 _memcpy
+MOVMEM     code 1000:497a size 73 data -
+    1000:497a _movmem
+    1000:49ce _memmove
+CHMODA     code 1000:49ed size 1f data -
+    1000:49ed __chmod
+CORELEFT   code 1000:4a0c size 6 data -
+    1000:4a0c _coreleft
+FCORELFT   code 1000:4a12 size 1d data -
+    1000:4a12 _farcoreleft
+FFREE      code 1000:4a2f size 314 data -
+    1000:4cfb _farfree
+    1000:4a2f _free
+BSEARCH    code 1000:4d43 size 7c data -
+    1000:4d43 _bsearch
+CHDIR      code 1000:4dbf size 33 data -
+    1000:4dbf _chdir
+    1000:4dd9 _getdisk
+    1000:4de2 _setdisk
+DOSCMD     code 1000:4df2 size 100 data -
+    1000:4df2 __DOSCMD
+DOSENV     code 1000:4ef2 size 14f data -
+    1000:4ef2 __DOSENV
+EXEC       code 1000:5041 size 33c data -
+    1000:51a2 __exec
+FINDFIRS   code 1000:537d size 42 data -
+    1000:537d _findfirst
+    1000:53a1 _findnext
+GETCURDI   code 1000:53bf size 1f data -
+    1000:53bf _getcurdir
+GETDATE    code 1000:53de size 2c data -
+    1000:53f4 _gettime
+    1000:53de _getdate
+GETENV     code 1000:540a size 73 data -
+    1000:540a _getenv
+GETSWIT    code 1000:547d size 19 data -
+    1000:5489 _setswitchar
+    1000:547d _getswitchar
+LDIV       code 1000:5496 size a3 data -
+    1000:54a4 LUMOD@
+    1000:5496 LDIV@
+    1000:549f LMOD@
+    1000:549a LUDIV@
+LOADPROG   code 1000:5539 size cf data -
+    1000:5539 __LoadProg
+LRSH       code 1000:5608 size 1e data -
+    1000:5608 LXRSH@
+LLSH       code 1000:5626 size 1f data -
+    1000:5626 LXLSH@
+LURSH      code 1000:5645 size 1f data -
+    1000:5645 LXURSH@
+PSBP       code 1000:5664 size 25 data -
+    1000:5664 PSBP@
+SEARCHP    code 1000:5689 size 309 data 0cb0
+    1000:57dd __SEARCHPATH
+    1000:597e _searchpath
+SPAWN      code 1000:5992 size b3 data -
+    1000:5996 __spawn
+SPAWNVE    code 1000:5a45 size 48 data -
+    1000:5a45 _spawnve
+STPCPY     code 1000:5a8d size 34 data -
+    1000:5a8d _stpcpy
+STRNCPY    code 1000:5ac1 size 33 data -
+    1000:5ac1 _strncpy
+TOLOWER    code 1000:5af4 size 31 data -
+    1000:5af4 _tolower
+BDOS       code 1000:5b25 size 16 data -
+    1000:5b25 _bdos
+CTYPE      code None size 0 data 0b86
+    15b4:0b86 __ctype
+FILES2     code None size 0 data 0c88
+    15b4:0c88 __openfd
+REALCVT    code [16947, 18716] size 4 data -
+    _TEXT+0 __REALCVT

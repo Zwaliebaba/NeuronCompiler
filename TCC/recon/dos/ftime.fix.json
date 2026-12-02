@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/FTIME.OBJ",
 "base": "1EDA:0001",
+"dgroup": "3420",
 "codeseg": "FTIME_TEXT",
 "database": null,
 "fixups": [

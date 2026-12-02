@@ -1,0 +1,129 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/make/dos/UTIL.OBJ",
+"base": "1000:39CC",
+"dgroup": "15b4",
+"codeseg": "_TEXT",
+"database": "0AA4",
+"fixups": [
+{
+"pos": 212,
+"loc": 1,
+"self": true,
+"target": "_strcpy",
+"disp": 0,
+"exe": "890e",
+"obj": "0000",
+"addr": "1000:3aa0"
+},
+{
+"pos": 195,
+"loc": 1,
+"self": true,
+"target": "XMALLOC",
+"disp": 0,
+"exe": "a5e8",
+"obj": "0000",
+"addr": "1000:3a8f"
+},
+{
+"pos": 188,
+"loc": 1,
+"self": true,
+"target": "_strlen",
+"disp": 0,
+"exe": "540e",
+"obj": "0000",
+"addr": "1000:3a88"
+},
+{
+"pos": 167,
+"loc": 1,
+"self": true,
+"target": "OPTION_ARG",
+"disp": 0,
+"exe": "ccf4",
+"obj": "0000",
+"addr": "1000:3a73"
+},
+{
+"pos": 122,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "9a2b",
+"obj": "0200",
+"addr": "1000:3a46"
+},
+{
+"pos": 116,
+"loc": 1,
+"self": true,
+"target": "_print",
+"disp": 0,
+"exe": "6701",
+"obj": "0000",
+"addr": "1000:3a40"
+},
+{
+"pos": 112,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "f40a",
+"obj": "5000",
+"addr": "1000:3a3c"
+},
+{
+"pos": 105,
+"loc": 1,
+"self": true,
+"target": "_print",
+"disp": 0,
+"exe": "7201",
+"obj": "0000",
+"addr": "1000:3a35"
+},
+{
+"pos": 101,
+"loc": 1,
+"self": false,
+"target": "BAD_ARG_MSG",
+"disp": 0,
+"exe": "8402",
+"obj": "0000",
+"addr": "1000:3a31"
+},
+{
+"pos": 75,
+"loc": 1,
+"self": true,
+"target": "_bsearch",
+"disp": 0,
+"exe": "2a13",
+"obj": "0000",
+"addr": "1000:3a17"
+},
+{
+"pos": 65,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "a40a",
+"obj": "0000",
+"addr": "1000:3a0d"
+},
+{
+"pos": 52,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "cc39",
+"obj": "0000",
+"addr": "1000:3a00"
+}
+]
+}

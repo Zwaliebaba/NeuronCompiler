@@ -1,6 +1,6 @@
 """Compare the code segment of a Turbo C .OBJ with the bytes of the same module in TCC.EXE.
 
-usage: python objcmp.py FILE.OBJ SEG:OFF [--exe TCC.EXE] [--quiet]
+usage: python objcmp.py FILE.OBJ SEG:OFF [--exe=TCC.EXE] [--dgroup=3420] [--data=OFF] [--fixups=F.json] [--quiet]
 
 SEG:OFF is where the module's code starts in Ghidra's load image (based at 1000:0000), e.g. 2746:000D.
 Bytes covered by a FIXUPP in the object are masked: they hold addresses that only the linker fills in.
@@ -117,9 +117,10 @@ def exe_bytes(exe, seg, off, n):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     quiet = "--quiet" in sys.argv
-    exe = DEFAULT_EXE
+    exe = DEFAULT_EXE; dgroup = 0x3420
     for a in sys.argv:
         if a.startswith("--exe="): exe = a[6:]
+        if a.startswith("--dgroup="): dgroup = int(a[9:], 16)
     obj, where = args[0], args[1]
     seg, off = [int(x, 16) for x in where.split(":")]
     code, mask, segname, pubs = read_obj(obj)
@@ -138,7 +139,7 @@ def main():
                 p = fx["pos"]; raw = orig[p:p + {0: 1, 1: 2, 2: 2, 3: 4, 4: 1, 5: 2}.get(fx["loc"], 2)]
                 fx = dict(fx); fx["exe"] = raw.hex(); fx["obj"] = code[p:p + len(raw)].hex(); fx["addr"] = "%04x:%04x" % (seg, off + p); out.append(fx)
             dbase = [x[7:] for x in sys.argv if x.startswith("--data=")]
-            json.dump({"obj": obj, "base": where, "codeseg": segname, "database": dbase[0] if dbase else None, "fixups": out}, open(a[9:], "w"), indent=0)
+            json.dump({"obj": obj, "base": where, "dgroup": "%04x" % dgroup, "codeseg": segname, "database": dbase[0] if dbase else None, "fixups": out}, open(a[9:], "w"), indent=0)
     if diffs and not quiet:
         shown = 0; prev = -99
         for k in diffs:
@@ -155,10 +156,10 @@ def main():
             doff = int(a[7:], 16)
             n = max(DATA) + 1 if DATA else 0
             dimg = bytes(DATA.get(k, 0) for k in range(n))
-            dorig = exe_bytes(exe, 0x3420, doff, n)
+            dorig = exe_bytes(exe, dgroup, doff, n)
             dd = [k for k in range(n) if k not in DMASK and dimg[k] != dorig[k]]
-            print("  _DATA: %d bytes at 3420:%04X, %d masked, %d differ; _BSS %d bytes; data publics: %s" % (
-                n, doff, len(DMASK), len(dd), BSSLEN, ", ".join("%s@%s+%X" % (k, v[0], v[1]) for k, v in sorted(DPUBS.items(), key=lambda x: x[1]))))
+            print("  _DATA: %d bytes at %04X:%04X, %d masked, %d differ; _BSS %d bytes; data publics: %s" % (
+                n, dgroup, doff, len(DMASK), len(dd), BSSLEN, ", ".join("%s@%s+%X" % (k, v[0], v[1]) for k, v in sorted(DPUBS.items(), key=lambda x: x[1]))))
             if dd:
                 print("    obj: " + dimg.hex(" "))
                 print("    exe: " + dorig.hex(" "))

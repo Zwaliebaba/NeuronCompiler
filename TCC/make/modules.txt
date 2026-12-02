@@ -1,0 +1,18 @@
+# MAKE.EXE (MAKE 2.0, Turbo C 2.0, tcc -mc -p -O -Z -d -a) application modules, in link order.
+# module  code start  end(excl)  funcs  data start (DGROUP 15b4 offset, "-" = none / not yet known)
+# Code ends and data starts are provisional until the module matches: a boundary between two modules
+# is only visible where literals, initialized data, -d merged tails, word-alignment pad bytes in _DATA
+# or duplicated static helpers mark it.
+# 1000:0000-01BB is C0C.OBJ, 1000:40CF onwards is CC.LIB (see libmap.txt; names applied in Ghidra).
+# Relink (byte-identical MAKE.EXE): tlink c0c expr input exec rules macros main make util errmsg vprint fnsplit, make, make, cc
+expr     1000:01BC  0AB9   8  0094   # matched; BSS 0CC6-0CD9
+input    1000:0AB9  106A  13  020C   # matched; message arrays 020C-0571; BSS 0CDA-16FD
+exec     1000:106A  1576   8  057E   # matched (needs -a); BSS 16FE-17CF
+rules    1000:1576  23F6  24  0696   # matched; includes control (1D03-23F5): shared -d tails; unused_0696 at 0696, ifstack 0698; BSS 17D0-17D5
+macros   1000:23F6  2D6B  15  0740   # matched; BSS 17D6-2789
+main     1000:2D6B  31E2  12  07B2   # matched; BSS 278A-2B97
+make     1000:31E2  39CC   6  0A24   # matched
+util     1000:39CC  3AB1   3  0AA4   # matched; BSS 2B98-2BA3 (option flags)
+errmsg   1000:3AB1  3BCD   3  0AF8   # matched; BSS 2BA4-2BAD (errline, errfile, unused_2baa)
+vprint   1000:3BCD  3E3C   1  0B08   # matched
+fnsplit  1000:3E3C  40CF   3  -      # matched; MAKE's own older fnsplit/fnmerge, not CC.LIB's

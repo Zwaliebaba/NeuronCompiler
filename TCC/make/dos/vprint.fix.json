@@ -1,0 +1,169 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/make/dos/VPRINT.OBJ",
+"base": "1000:3BCD",
+"dgroup": "15b4",
+"codeseg": "_TEXT",
+"database": "0B08",
+"fixups": [
+{
+"pos": 588,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "0a1d",
+"obj": "0000",
+"addr": "1000:3e19"
+},
+{
+"pos": 548,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "321d",
+"obj": "0000",
+"addr": "1000:3df1"
+},
+{
+"pos": 518,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "501d",
+"obj": "0000",
+"addr": "1000:3dd3"
+},
+{
+"pos": 482,
+"loc": 3,
+"self": false,
+"target": "LXURSH@",
+"disp": 0,
+"exe": "45560000",
+"obj": "00000000",
+"addr": "1000:3daf"
+},
+{
+"pos": 375,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "df1d",
+"obj": "0000",
+"addr": "1000:3d44"
+},
+{
+"pos": 353,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "f51d",
+"obj": "0000",
+"addr": "1000:3d2e"
+},
+{
+"pos": 303,
+"loc": 3,
+"self": false,
+"target": "LDIV@",
+"disp": 0,
+"exe": "96540000",
+"obj": "00000000",
+"addr": "1000:3cfc"
+},
+{
+"pos": 277,
+"loc": 3,
+"self": false,
+"target": "LMOD@",
+"disp": 0,
+"exe": "9f540000",
+"obj": "00000000",
+"addr": "1000:3ce2"
+},
+{
+"pos": 208,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "080b",
+"obj": "0000",
+"addr": "1000:3c9d"
+},
+{
+"pos": 144,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "543d",
+"obj": "8701",
+"addr": "1000:3c5d"
+},
+{
+"pos": 142,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "f73d",
+"obj": "2a02",
+"addr": "1000:3c5b"
+},
+{
+"pos": 140,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "5f3c",
+"obj": "9200",
+"addr": "1000:3c59"
+},
+{
+"pos": 138,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "e23d",
+"obj": "1502",
+"addr": "1000:3c57"
+},
+{
+"pos": 112,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "4f3c",
+"obj": "8200",
+"addr": "1000:3c3d"
+},
+{
+"pos": 51,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "231f",
+"obj": "0000",
+"addr": "1000:3c00"
+},
+{
+"pos": 34,
+"loc": 1,
+"self": true,
+"target": "_bdos",
+"disp": 0,
+"exe": "341f",
+"obj": "0000",
+"addr": "1000:3bef"
+}
+]
+}

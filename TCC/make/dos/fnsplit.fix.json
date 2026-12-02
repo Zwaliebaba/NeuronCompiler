@@ -1,0 +1,149 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/make/dos/FNSPLIT.OBJ",
+"base": "1000:3E3C",
+"dgroup": "15b4",
+"codeseg": "_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 640,
+"loc": 1,
+"self": true,
+"target": "_stpcpy",
+"disp": 0,
+"exe": "cf19",
+"obj": "0000",
+"addr": "1000:40bc"
+},
+{
+"pos": 609,
+"loc": 1,
+"self": true,
+"target": "_stpcpy",
+"disp": 0,
+"exe": "ee19",
+"obj": "0000",
+"addr": "1000:409d"
+},
+{
+"pos": 550,
+"loc": 1,
+"self": true,
+"target": "_stpcpy",
+"disp": 0,
+"exe": "291a",
+"obj": "0000",
+"addr": "1000:4062"
+},
+{
+"pos": 273,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "9e3f",
+"obj": "6201",
+"addr": "1000:3f4d"
+},
+{
+"pos": 271,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "de3f",
+"obj": "a201",
+"addr": "1000:3f4b"
+},
+{
+"pos": 269,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "723f",
+"obj": "3601",
+"addr": "1000:3f49"
+},
+{
+"pos": 267,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "9e3f",
+"obj": "6201",
+"addr": "1000:3f47"
+},
+{
+"pos": 265,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "4f3f",
+"obj": "1301",
+"addr": "1000:3f45"
+},
+{
+"pos": 263,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "de3f",
+"obj": "a201",
+"addr": "1000:3f43"
+},
+{
+"pos": 261,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "723f",
+"obj": "3601",
+"addr": "1000:3f41"
+},
+{
+"pos": 230,
+"loc": 1,
+"self": false,
+"target": "SEG:_TEXT",
+"disp": 0,
+"exe": "333f",
+"obj": "f700",
+"addr": "1000:3f22"
+},
+{
+"pos": 199,
+"loc": 1,
+"self": true,
+"target": "_strncpy",
+"disp": 0,
+"exe": "bc1b",
+"obj": "0000",
+"addr": "1000:3f03"
+},
+{
+"pos": 159,
+"loc": 1,
+"self": true,
+"target": "_strlen",
+"disp": 0,
+"exe": "010a",
+"obj": "0000",
+"addr": "1000:3edb"
+},
+{
+"pos": 29,
+"loc": 1,
+"self": true,
+"target": "_strncpy",
+"disp": 0,
+"exe": "661c",
+"obj": "0000",
+"addr": "1000:3e59"
+}
+]
+}

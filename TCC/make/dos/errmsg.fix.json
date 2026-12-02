@@ -1,0 +1,279 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/make/dos/ERRMSG.OBJ",
+"base": "1000:3AB1",
+"dgroup": "15b4",
+"codeseg": "_TEXT",
+"database": "0AF8",
+"fixups": [
+{
+"pos": 278,
+"loc": 1,
+"self": true,
+"target": "VPRINT",
+"disp": 0,
+"exe": "0400",
+"obj": "0000",
+"addr": "1000:3bc7"
+},
+{
+"pos": 236,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "050b",
+"obj": "0d00",
+"addr": "1000:3b9d"
+},
+{
+"pos": 232,
+"loc": 1,
+"self": true,
+"target": "VPRINT",
+"disp": 0,
+"exe": "3200",
+"obj": "0000",
+"addr": "1000:3b99"
+},
+{
+"pos": 211,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "020b",
+"obj": "0a00",
+"addr": "1000:3b84"
+},
+{
+"pos": 200,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "fe0a",
+"obj": "0600",
+"addr": "1000:3b79"
+},
+{
+"pos": 196,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a42b",
+"obj": "0000",
+"addr": "1000:3b75"
+},
+{
+"pos": 189,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a42b",
+"obj": "0000",
+"addr": "1000:3b6e"
+},
+{
+"pos": 178,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "fa0a",
+"obj": "0200",
+"addr": "1000:3b63"
+},
+{
+"pos": 174,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a62b",
+"obj": "0200",
+"addr": "1000:3b5f"
+},
+{
+"pos": 170,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a82b",
+"obj": "0400",
+"addr": "1000:3b5b"
+},
+{
+"pos": 164,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a82b",
+"obj": "0400",
+"addr": "1000:3b55"
+},
+{
+"pos": 160,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a62b",
+"obj": "0200",
+"addr": "1000:3b51"
+},
+{
+"pos": 151,
+"loc": 1,
+"self": false,
+"target": "ERROR_STR",
+"disp": 0,
+"exe": "3002",
+"obj": "0000",
+"addr": "1000:3b48"
+},
+{
+"pos": 147,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "f80a",
+"obj": "0000",
+"addr": "1000:3b44"
+},
+{
+"pos": 119,
+"loc": 1,
+"self": true,
+"target": "__exit",
+"disp": 0,
+"exe": "dac5",
+"obj": "0000",
+"addr": "1000:3b28"
+},
+{
+"pos": 106,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "050b",
+"obj": "0d00",
+"addr": "1000:3b1b"
+},
+{
+"pos": 102,
+"loc": 1,
+"self": true,
+"target": "VPRINT",
+"disp": 0,
+"exe": "b400",
+"obj": "0000",
+"addr": "1000:3b17"
+},
+{
+"pos": 81,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "020b",
+"obj": "0a00",
+"addr": "1000:3b02"
+},
+{
+"pos": 70,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "fe0a",
+"obj": "0600",
+"addr": "1000:3af7"
+},
+{
+"pos": 66,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a42b",
+"obj": "0000",
+"addr": "1000:3af3"
+},
+{
+"pos": 59,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a42b",
+"obj": "0000",
+"addr": "1000:3aec"
+},
+{
+"pos": 48,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "fa0a",
+"obj": "0200",
+"addr": "1000:3ae1"
+},
+{
+"pos": 44,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a62b",
+"obj": "0200",
+"addr": "1000:3add"
+},
+{
+"pos": 40,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a82b",
+"obj": "0400",
+"addr": "1000:3ad9"
+},
+{
+"pos": 34,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a82b",
+"obj": "0400",
+"addr": "1000:3ad3"
+},
+{
+"pos": 30,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "a62b",
+"obj": "0200",
+"addr": "1000:3acf"
+},
+{
+"pos": 21,
+"loc": 1,
+"self": false,
+"target": "FATAL_STR",
+"disp": 0,
+"exe": "2a02",
+"obj": "0000",
+"addr": "1000:3ac6"
+}
+]
+}

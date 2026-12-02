@@ -1,0 +1,56 @@
+==== EXPR
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+expr.c:
+
+	Available memory 420690
+==== INPUT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+input.c:
+
+	Available memory 429196
+==== EXEC
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+exec.c:
+
+	Available memory 431620
+==== RULES
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+rules.c:
+
+	Available memory 418794
+==== MACROS
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+macros.c:
+
+	Available memory 430854
+==== MAIN
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+main.c:
+
+	Available memory 430298
+==== MAKE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+make.c:
+Warning make.c 182: Unreachable code in function objtime
+
+	Available memory 426132
+==== UTIL
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+util.c:
+
+	Available memory 438042
+==== ERRMSG
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+errmsg.c:
+
+	Available memory 437744
+==== VPRINT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+vprint.c:
+
+	Available memory 432406
+==== FNSPLIT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+fnsplit.c:
+
+	Available memory 434244
