@@ -5,6 +5,12 @@
 
 #include "tcc.h"
 
+unsigned pending_code_size = 0, queue_min_size = 0, queue_max_size = 0; /* _DATA 2E44 */
+
+/* _BSS 3420:500E-5011, laid out by TCC in identifier-hash order */
+char near *code_flush_ptr;               /* 500E */
+char near *code_chunk_pos;               /* 5010 */
+
 static CodeItem *near code_new_item(int kind, int min_size, int max_size);
 static int near label_in_short_range(Label *label);
 static int near delete_jumps_to_label(Label *label);
@@ -17,7 +23,7 @@ void code_flush_all(void)
     }
     queue_min_size = 0;
     queue_max_size = 0;
-    code_chunk_start = code_ptr = work_buf + 1;
+    code_chunk_pos = code_ptr = work_buf + 1;
     code_flush_ptr = work_buf;
 }
 
@@ -33,14 +39,14 @@ static CodeItem *near code_new_item(int kind, int min_size, int max_size)
     if (code_head == 0)
         code_head = item;
     else
-        code_tail->next = item;
-    item->prev = code_tail;
+        codeq_end->next = item;
+    item->prev = codeq_end;
     item->next = 0;
     item->kind = kind;
     item->min_size = min_size;
     item->max_size = max_size;
     item->nbytes = 0;
-    code_tail = item;
+    codeq_end = item;
     queue_min_size += min_size;
     queue_max_size += max_size;
     return item;
@@ -59,7 +65,7 @@ void code_label(Label *label)
 
     regtrack_reset();
     code_flush_bytes();
-    item = code_tail;
+    item = codeq_end;
     if (item != 0 && item->kind == 8 && item->max_size == 0)
         item = item->prev;
     while (item != 0 && item->kind == 9)
@@ -86,13 +92,13 @@ void code_flush_bytes(void)
 {
     CodeItem *item;
 
-    if (code_pending != 0) {
+    if (codequeued != 0) {
         item = code_new_item(8, pending_code_size, pending_code_size);
-        item->u.bytes = code_chunk_start;
-        item->nbytes = code_pending;
+        item->u.bytes = code_chunk_pos;
+        item->nbytes = codequeued;
         pending_code_size = 0;
-        code_pending = 0;
-        code_chunk_start = code_ptr;
+        codequeued = 0;
+        code_chunk_pos = code_ptr;
     }
 }
 
@@ -104,7 +110,7 @@ void code_resolve_and_emit(void)
         item = code_head;
         switch (item->kind) {
         case 1:
-            if (code_tail->kind == 2 && item->u.label == code_tail->u.label) {
+            if (codeq_end->kind == 2 && item->u.label == codeq_end->u.label) {
                 if (queue_max_size < 0x82) {
                     item->kind = 6;
                     queue_max_size += item->min_size - item->max_size;
@@ -130,7 +136,7 @@ void code_resolve_and_emit(void)
             }
             break;
         case 3:
-            if (code_tail->kind == 2 && item->u.label == code_tail->u.label) {
+            if (codeq_end->kind == 2 && item->u.label == codeq_end->u.label) {
                 if (queue_max_size < 0x82) {
                     item->kind = 4;
                     queue_max_size += item->min_size - item->max_size;
@@ -176,7 +182,7 @@ void code_resolve_and_emit(void)
             queue_max_size -= item->max_size;
         }
     }
-    code_tail = 0;
+    codeq_end = 0;
 }
 
 /* 1 if label is defined less than 127 bytes ahead in the queue. */
@@ -227,7 +233,7 @@ void code_byte(unsigned char b)
     *code_ptr++ = b;
     if (code_ptr >= work_buf + sizeof(work_buf))
         code_ptr = work_buf;
-    code_pending++;
+    codequeued++;
 }
 
 void code_line_marker(int file, int line)

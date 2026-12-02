@@ -4,6 +4,10 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4CF8-4CFB, laid out by TCC in identifier-hash order */
+unsigned func_line;                      /* 4CF8 */
+unsigned func_file;                      /* 4CFA */
+
 static void near gen_alloc_frame(void);
 static void near gen_free_frame(void);
 static void near gen_stack_check(void);
@@ -25,20 +29,20 @@ void gen_function_prologue(void)
     code_line_marker(func_file, func_line);
     (*backend.begin_proc)(cur_func);
     if (opt_register_vars)
-        choose_register_vars(&func_scope);
-    frame_size = (assign_local_offsets(&func_scope, 0) + 1) & ~1;
-    param_bytes = assign_param_offsets(&func_scope, cur_func->type);
-    if (func_scope.reg_level > regvar_level)
-        regvar_level = func_scope.reg_level;
-    saved_reg_bytes = 0;
+        choose_register_vars(&outer_func_scope);
+    frame_size = (assign_local_offsets(&outer_func_scope, 0) + 1) & ~1;
+    param_bytes = assign_param_offsets(&outer_func_scope, cur_func->type);
+    if (outer_func_scope.reg_level > regvar_count)
+        regvar_count = outer_func_scope.reg_level;
+    reg_save_size = 0;
     if (opt_register_vars) {
         reg_reset(R_SI);
         reg_reset(R_DI);
     }
-    if ((func_type_flags & 7) == 3) {           /* interrupt */
-        prologue_kind = 8;
-        saved_reg_bytes = 0x12;
-        regvar_level = 2;
+    if ((func_flags & 7) == 3) {           /* interrupt */
+        prologue_style = 8;
+        reg_save_size = 0x12;
+        regvar_count = 2;
         gen_op_r(I_PUSH, R_AX);
         gen_op_r(I_PUSH, R_BX);
         gen_op_r(I_PUSH, R_CX);
@@ -53,9 +57,9 @@ void gen_function_prologue(void)
             gen_op_r_r(I_MOV, R_BP, R_SP);
         gen_alloc_frame();
     } else {
-        prologue_kind = func_type_flags & 0x18;
+        prologue_style = func_flags & 0x18;
         if (frame_size != 0 || param_bytes != 0 || opt_std_frame) {
-            saved_reg_bytes = 2;
+            reg_save_size = 2;
             if (opt_186 && !opt_speed && frame_size > 0) {
                 gen_insn(0xc4, (Node *)0x3e, 0, (Node *)frame_size);    /* enter */
                 sp_offset = -frame_size;
@@ -65,13 +69,13 @@ void gen_function_prologue(void)
                 gen_alloc_frame();
             }
         }
-        if (regvar_level != 0)
+        if (regvar_count != 0)
             gen_op_r(I_PUSH, R_SI);
-        if (regvar_level > 1)
+        if (regvar_count > 1)
             gen_op_r(I_PUSH, R_DI);
-        if (opt_model == 5 || (func_type_flags & 0x20)) {
+        if (opt_model == 5 || (func_flags & 0x20)) {
             gen_op_r(I_PUSH, R_DS);
-            if (saveregs_pending) {
+            if (saveregs_on) {
                 gen_op_r(I_PUSH, R_AX);
                 (*backend.emit_load_ds)(R_AX);
                 gen_op_r(I_POP, R_AX);
@@ -81,9 +85,9 @@ void gen_function_prologue(void)
     }
     gen_stack_check();
     gen_param_setup(cur_func->type);
-    if (saved_reg_bytes != 0)
+    if (reg_save_size != 0)
         cur_func->flags |= 0x40;
-    saveregs_pending = 0;
+    saveregs_on = 0;
 }
 
 /* sub sp,<locals> */
@@ -106,7 +110,7 @@ static void near gen_free_frame(void)
             gen_op_r_r(I_MOV, R_SP, R_BP);
             gen_op_r(I_POP, R_BP);
         }
-    } else if (param_bytes != 0 || opt_std_frame || (func_type_flags & 7) == 3)
+    } else if (param_bytes != 0 || opt_std_frame || (func_flags & 7) == 3)
         gen_op_r(I_POP, R_BP);
 }
 
@@ -134,7 +138,7 @@ static void near gen_stack_check(void)
             (*backend.emit_cond_jump)(OP_LT, TK_UINT, frame_ok);
         }
         gen_op_n_r(I_CMP, limit, R_SP);
-        if (model_far_data)
+        if (is_far_data)
             (*backend.emit_cond_jump)(OP_GT, TK_UINT, ok);
         else
             (*backend.emit_cond_jump)(OP_LT, TK_UINT, ok);
@@ -151,7 +155,7 @@ void gen_function_epilogue(struct StmtScope *scope, int file, int line)
     int insn;
 
     code_line_marker(file, line);
-    if ((func_type_flags & 7) == 3) {           /* interrupt */
+    if ((func_flags & 7) == 3) {           /* interrupt */
         gen_free_frame();
         gen_op_r(I_POP, R_DI);
         gen_op_r(I_POP, R_SI);
@@ -163,18 +167,18 @@ void gen_function_epilogue(struct StmtScope *scope, int file, int line)
         gen_op_r(I_POP, R_AX);
         gen_op(I_IRET);
     } else {
-        if (opt_model == 5 || (func_type_flags & 0x20))
+        if (opt_model == 5 || (func_flags & 0x20))
             gen_op_r(I_POP, R_DS);
-        if (regvar_level > 1)
+        if (regvar_count > 1)
             gen_op_r(I_POP, R_DI);
-        if (regvar_level != 0)
+        if (regvar_count != 0)
             gen_op_r(I_POP, R_SI);
         gen_free_frame();
-        if (func_type_flags & 8)
+        if (func_flags & 8)
             insn = I_RET_3D;
         else
             insn = I_RET;
-        if ((func_type_flags & 7) == 1 && param_bytes != 0)
+        if ((func_flags & 7) == 1 && param_bytes != 0)
             gen_op_r_i(insn, 0x0c, param_bytes);   /* ret n */
         else
             gen_op(insn);
@@ -246,23 +250,23 @@ static void near gen_param_setup(Type *fntype)
     unsigned off;
     int k;
 
-    if ((func_type_flags & 7) == 3)
+    if ((func_flags & 7) == 3)
         base = 0;
     else {
-        if (func_type_flags & 8)
+        if (func_flags & 8)
             base = 4;
         else
             base = 2;
-        base += saved_reg_bytes;
+        base += reg_save_size;
     }
-    param_offset_base = base;
-    if ((func_type_flags & 7) != 1)
+    param_offset = base;
+    if ((func_flags & 7) != 1)
         off = param_bytes;
     else
         off = 0;
-    for (sym = func_scope.symbols; sym != 0; sym = sym->next)
+    for (sym = outer_func_scope.symbols; sym != 0; sym = sym->next)
         if (sym->sclass == 6) {
-            if ((func_type_flags & 7) != 1) {
+            if ((func_flags & 7) != 1) {
                 t = sym->type;
                 k = promoted_kind[t->kind];
                 if (k != 0 && fntype->tag == 0)
@@ -284,9 +288,9 @@ static void near gen_param_setup(Type *fntype)
                     off++;
             }
         }
-    sym = func_scope.symbols;
+    sym = outer_func_scope.symbols;
     if (opt_debug_info)
-        (*backend.end_function)(&func_scope, fntype);
+        (*backend.end_function)(&outer_func_scope, fntype);
     for (; sym != 0; sym = sym->next)
         if (sym->sclass == 6) {
             if (sym->flags & 0x80) {
@@ -312,7 +316,7 @@ static void near choose_register_vars(Scope *scope)
 {
     int level;
 
-    for (level = regvar_level + 1; level <= 2; level++)
+    for (level = regvar_count + 1; level <= 2; level++)
         if (!pick_register_var(level, scope))
             break;
 }
@@ -399,7 +403,7 @@ static unsigned near register_var_weight(Symbol *sym)
     else {
         if (opt_register_vars == 2)
             return 0;
-        if ((func_type_flags & 7) == 3 && sym->sclass == 6)
+        if ((func_flags & 7) == 3 && sym->sclass == 6)
             return 0;
         w = 0;
     }
@@ -434,7 +438,7 @@ again:
             retype_small_struct(n, mask);
             goto again;
         }
-        if (func_type_flags & 8) {
+        if (func_flags & 8) {
             if (ds_not_dgroup)
                 gen_insn(0xe7, (Node *)I_MOV, (Node *)R_DX, (Node *)n);
             else

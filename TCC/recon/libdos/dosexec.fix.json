@@ -1,0 +1,99 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/DOSEXEC.OBJ",
+"base": "3367:0001",
+"dgroup": "3420",
+"codeseg": "DOSEXEC_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 51,
+"loc": 2,
+"self": false,
+"target": "GRP:DGROUP",
+"disp": 0,
+"exe": "2024",
+"obj": "0000",
+"addr": "3367:0034"
+},
+{
+"pos": 6,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3275",
+"obj": "0200",
+"addr": "3367:0007"
+},
+{
+"pos": 11,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3075",
+"obj": "0000",
+"addr": "3367:000c"
+},
+{
+"pos": 15,
+"loc": 1,
+"self": false,
+"target": "__psp",
+"disp": 0,
+"exe": "1c00",
+"obj": "0000",
+"addr": "3367:0010"
+},
+{
+"pos": 29,
+"loc": 3,
+"self": false,
+"target": "STRCPY",
+"disp": 0,
+"exe": "0400d023",
+"obj": "00000000",
+"addr": "3367:001e"
+},
+{
+"pos": 38,
+"loc": 1,
+"self": false,
+"target": "__psp",
+"disp": 0,
+"exe": "1c00",
+"obj": "0000",
+"addr": "3367:0027"
+},
+{
+"pos": 58,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3075",
+"obj": "0000",
+"addr": "3367:003b"
+},
+{
+"pos": 62,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3275",
+"obj": "0200",
+"addr": "3367:003f"
+},
+{
+"pos": 70,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "3367:0047"
+}
+]
+}

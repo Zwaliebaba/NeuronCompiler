@@ -1,0 +1,169 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/C0.OBJ",
+"base": "1000:0000",
+"dgroup": "3420",
+"codeseg": "C0_TEXT",
+"database": "0000",
+"fixups": [
+{
+"pos": 1,
+"loc": 2,
+"self": false,
+"target": "GRP:DGROUP",
+"disp": 0,
+"exe": "2024",
+"obj": "0000",
+"addr": "1000:0001"
+},
+{
+"pos": 9,
+"loc": 1,
+"self": false,
+"target": "SEG:_HEAP",
+"disp": 0,
+"exe": "408e",
+"obj": "0000",
+"addr": "1000:0009"
+},
+{
+"pos": 13,
+"loc": 2,
+"self": false,
+"target": "SEG:_HEAP",
+"disp": 0,
+"exe": "042d",
+"obj": "0000",
+"addr": "1000:000d"
+},
+{
+"pos": 24,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "0a00",
+"obj": "0a00",
+"addr": "1000:0018"
+},
+{
+"pos": 29,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "1200",
+"obj": "1200",
+"addr": "1000:001d"
+},
+{
+"pos": 40,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "1600",
+"obj": "1600",
+"addr": "1000:0028"
+},
+{
+"pos": 45,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "1a00",
+"obj": "1a00",
+"addr": "1000:002d"
+},
+{
+"pos": 50,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "1c00",
+"obj": "1c00",
+"addr": "1000:0032"
+},
+{
+"pos": 59,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "1e00",
+"obj": "1e00",
+"addr": "1000:003b"
+},
+{
+"pos": 98,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSSEND",
+"disp": 0,
+"exe": "3476",
+"obj": "0000",
+"addr": "1000:0062"
+},
+{
+"pos": 101,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "ce4c",
+"obj": "0000",
+"addr": "1000:0065"
+},
+{
+"pos": 166,
+"loc": 3,
+"self": false,
+"target": "_main",
+"disp": 0,
+"exe": "2d007a0f",
+"obj": "00000000",
+"addr": "1000:00a6"
+},
+{
+"pos": 174,
+"loc": 1,
+"self": false,
+"target": "INT18_VECTOR",
+"disp": 0,
+"exe": "e84f",
+"obj": "0000",
+"addr": "1000:00ae"
+},
+{
+"pos": 178,
+"loc": 1,
+"self": false,
+"target": "INT18_VECTOR",
+"disp": 0,
+"exe": "ea4f",
+"obj": "0200",
+"addr": "1000:00b2"
+},
+{
+"pos": 184,
+"loc": 1,
+"self": false,
+"target": "INT18_VECTOR",
+"disp": 0,
+"exe": "e84f",
+"obj": "0000",
+"addr": "1000:00b8"
+},
+{
+"pos": 226,
+"loc": 1,
+"self": false,
+"target": "SEG:C0_TEXT",
+"disp": 0,
+"exe": "ea01",
+"obj": "ea01",
+"addr": "1000:00e2"
+}
+]
+}

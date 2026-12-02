@@ -1,0 +1,49 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/FINDFIRS.OBJ",
+"base": "336D:0002",
+"dgroup": "3420",
+"codeseg": "FINDFIRS_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 17,
+"loc": 3,
+"self": false,
+"target": "BDOSPTR",
+"disp": 0,
+"exe": "0b002c23",
+"obj": "00000000",
+"addr": "336d:0013"
+},
+{
+"pos": 36,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "336d:0026"
+},
+{
+"pos": 66,
+"loc": 3,
+"self": false,
+"target": "BDOSPTR",
+"disp": 0,
+"exe": "0b002c23",
+"obj": "00000000",
+"addr": "336d:0044"
+},
+{
+"pos": 77,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "336d:004f"
+}
+]
+}

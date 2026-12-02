@@ -7,12 +7,12 @@ Label *find_goto_label(char *name)
 {
     GotoLabel *g;
 
-    for (g = goto_labels; g != 0; g = g->next)
+    for (g = fn_lbls; g != 0; g = g->next)
         if (g->name == name)
             return g->label;
     g = arena_alloc(sizeof(GotoLabel));
-    g->next = goto_labels;
-    goto_labels = g;
+    g->next = fn_lbls;
+    fn_lbls = g;
     g->name = name;
     g->label = new_label();
     return g->label;
@@ -22,7 +22,7 @@ Label *define_label(char *name)
 {
     GotoLabel *g;
 
-    for (g = goto_labels; g != 0; g = g->next)
+    for (g = fn_lbls; g != 0; g = g->next)
         if (g->name == name) {
             if (g->label->prev != 0) {
                 error(0x46, name);              /* Redeclaration of '%s' */
@@ -31,8 +31,8 @@ Label *define_label(char *name)
             return g->label;
         }
     g = arena_alloc(sizeof(GotoLabel));
-    g->next = goto_labels;
-    goto_labels = g;
+    g->next = fn_lbls;
+    fn_lbls = g;
     g->name = name;
     g->label = new_label();
     return g->label;
@@ -42,7 +42,7 @@ void check_undefined_labels(void)
 {
     GotoLabel *g;
 
-    for (g = goto_labels; g != 0; g = g->next)
-        if (g->label->prev == 0 && (Stmt *)g->label != stmt_head)
+    for (g = fn_lbls; g != 0; g = g->next)
+        if (g->label->prev == 0 && (Stmt *)g->label != fn_stmt_list)
             error(0x47, g->name);               /* Undefined label '%s' */
 }

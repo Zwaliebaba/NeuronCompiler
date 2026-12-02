@@ -4,6 +4,10 @@
 #define OPTIONS_C
 #include "tcc.h"
 
+/* _BSS 3420:4FC4-4FC9, laid out by TCC in identifier-hash order */
+char *config_text;                       /* 4FC4 */
+char unused_4fc8_x[2];                   /* 4FC8: unreferenced */
+
 #define MK_FP(seg, ofs) ((void far *)(((unsigned long)(seg) << 16) | (unsigned)(ofs)))   /* as in dos.h */
 #define isspace(c) (_ctype[(c) + 1] & 0x01)
 #define isalpha(c) (_ctype[(c) + 1] & 0x0c)

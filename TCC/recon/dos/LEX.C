@@ -1,6 +1,6 @@
 /* lex.c - the lexer (TCC.EXE code segment 28ee).
  * Reconstructed from the binary; compiles with TCC 2.0 (through TASM, for the inline asm) to the same code bytes.
- * next_token reads characters through char_class_ptr, one of three class tables: C text, the text of a
+ * next_token reads characters through char_class_p, one of three class tables: C text, the text of a
  * #define/#include/#line (pp_read_line_text) and macro arguments (lex_read_macro_arg_text). A class > 0 is a
  * one-character token; the others select a case of next_token's switch. */
 
@@ -94,16 +94,16 @@ char char_class[3][256] = {
 
 void lex_init(void)
 {
-    char_class_ptr = (char near *)char_class[0];
+    char_class_p = (char near *)char_class[0];
     tokbuf_ptr = (char near *)work_buf;
     cur_file_source = 0;
     lex_source_5038 = 0;
-    macro_source_free = 0;
+    src_free = 0;
 }
 
 void unget_token(void)
 {
-    token_pushed_back = 1;
+    token_ungot = 1;
 }
 
 unsigned char next_token(void)
@@ -112,36 +112,36 @@ unsigned char next_token(void)
     short cls;
     int c2;
 
-    if (token_pushed_back) {
-        token_pushed_back = 0;
+    if (token_ungot) {
+        token_ungot = 0;
         return cur_token;
     }
     for (;;) {
         c = GETC();
 again:
-        switch (cls = char_class_ptr[c]) {
+        switch (cls = char_class_p[c]) {
         case -9:
             continue;
         case -10:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             scan_identifier(c);
             if (tokbuf_ptr < work_buf + 4095 - opt_ident_length)
                 tokbuf_ptr[opt_ident_length] = 0;
-            if (char_class_ptr == char_class[1])
+            if (char_class_p == char_class[1])
                 return cur_token = 0x2f;
             if ((c = lookup_identifier()) >= 0)
                 goto again;
-            ident_is_disabled_macro = c < -1;
-            if (char_class_ptr == char_class[2])
+            ident_is_blue = c < -1;
+            if (char_class_p == char_class[2])
                 return cur_token = 0x2f;
-            token_value = (unsigned long)&cur_ident->name;
-            if ((c = cur_ident->value) == 0)
+            token_value = (unsigned long)&current_ident->name;
+            if ((c = current_ident->value) == 0)
                 return cur_token = 0x2f;
             return cur_token = c;
         default:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             return cur_token = cls;
         case -22:
             c2 = GETC();
@@ -155,8 +155,8 @@ unget:
                 continue;
             }
             if (c2 == '?') {
-                token_line = src_line;
-                token_file = src_file_index;
+                token_line = source_line;
+                token_file = src_fileno;
                 return cur_token = 0x1e;
             }
             UNGETC();
@@ -168,7 +168,7 @@ unget:
                 continue;
             return cur_token = 0;
         case -20:
-            if (line_mode)
+            if (line_mode_on)
                 return cur_token = 0x68;
             lex_newline();
             c = pp_skip_space_getc(' ');
@@ -177,16 +177,16 @@ unget:
             pp_directive(1);
             continue;
         case -11:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             cls = scan_number(c);
-            if (char_class_ptr != char_class[0])
+            if (char_class_p != char_class[0])
                 continue;
             return cur_token = convert_number(cls);
         case -5:
             cls = -cls;
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c2 = GETC();
             if (c2 == '*')
                 goto comment;
@@ -198,8 +198,8 @@ unget:
             return cur_token = punct_token[5];
         case -8: case -7: case -6: case -4: case -3: case -2: case -1: case 0:
             cls = -cls;
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c2 = GETC();
             if (punct_double_token[cls] && c2 == c)
                 return cur_token = punct_double_token[cls];
@@ -208,16 +208,16 @@ unget:
             UNGETC();
             return cur_token = punct_token[cls];
         case -12:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             return cur_token = 0x32;
         case -14:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             return cur_token = lex_char_constant();
         case -15:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c = GETC();
             if (c == '-')
                 return cur_token = 0x2c;
@@ -228,10 +228,10 @@ unget:
             UNGETC();
             return cur_token = 0x15;
         case -16:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c = GETC();
-            if (char_class_ptr[c] == -11) {
+            if (char_class_p[c] == -11) {
                 UNGETC();
                 cls = scan_number('.');
                 return cur_token = convert_number(cls);
@@ -246,8 +246,8 @@ unget:
             UNGETC();
             return cur_token = 0x2d;
         case -17:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c = GETC();
             if (c == '=')
                 return cur_token = 0x26;
@@ -261,8 +261,8 @@ unget:
             UNGETC();
             return cur_token = 0x24;
         case -19:
-            token_line = src_line;
-            token_file = src_file_index;
+            token_line = source_line;
+            token_file = src_fileno;
             c = GETC();
             if (c == '=')
                 return cur_token = 0x27;
@@ -330,11 +330,11 @@ void pp_read_line_text(struct MacroArg *params, int mode)
     int n;
 
     if (mode)
-        char_class_ptr = (char near *)char_class[2];
+        char_class_p = (char near *)char_class[2];
     else
-        char_class_ptr = (char near *)char_class[1];
+        char_class_p = (char near *)char_class[1];
     *tokbuf_ptr = 0;
-    line_mode = 1;
+    line_mode_on = 1;
     for (;;) {
         switch (next_token()) {
         case 0x2f:
@@ -350,10 +350,10 @@ void pp_read_line_text(struct MacroArg *params, int mode)
         }
     }
 done:
-    char_class_ptr = (char near *)char_class[0];
+    char_class_p = (char near *)char_class[0];
     if (tokbuf_ptr >= work_buf + 4095)
         error(0x2b);
-    line_mode = 0;
+    line_mode_on = 0;
     tokbuf_ptr = (char near *)work_buf;
 }
 
@@ -367,13 +367,13 @@ unsigned char lex_read_macro_arg_text(void)
 
     start = tokbuf_ptr;
     *start = 0;
-    saved_class = char_class_ptr;
-    char_class_ptr = (char near *)char_class[2];
+    saved_class = char_class_p;
+    char_class_p = (char near *)char_class[2];
     depth = 0;
     for (;;) {
         switch (next_token()) {
         case 0x2f:
-            if (ident_is_disabled_macro) {
+            if (ident_is_blue) {
                 movmem(tokbuf_ptr, tokbuf_ptr + 1, strlen(tokbuf_ptr) + 1);
                 *tokbuf_ptr++ = 0xfc;
             }
@@ -407,14 +407,14 @@ unsigned char lex_read_macro_arg_text(void)
 done:
     if (tokbuf_ptr >= work_buf + 4095)
         error(0x2b);
-    char_class_ptr = saved_class;
+    char_class_p = saved_class;
     tokbuf_ptr = start;
     return end;
 }
 
 void lex_newline(void)
 {
-    src_line++;
+    source_line++;
 }
 
 /* Copies an identifier that starts with c into the token buffer (truncated to its size), leaving
@@ -485,51 +485,51 @@ done:
 }
 
 /* Looks up the identifier in the token buffer. Returns the next character when a macro was expanded
- * (next_token rescans it), -1 for a disabled macro and -2 for an ordinary identifier (in cur_ident).
+ * (next_token rescans it), -1 for a disabled macro and -2 for an ordinary identifier (in current_ident).
  * The built-in macros return the first character of their expansion. */
 int lookup_identifier(void)
 {
     int noexp;
 
-    noexp = no_expand_next;
-    no_expand_next = 0;
+    noexp = cur_no_expand;
+    cur_no_expand = 0;
     if (noexp) {
-        cur_ident = intern_name(tokbuf_ptr, 0);
+        current_ident = intern_name(tokbuf_ptr, 0);
         return -2;
     }
     switch (expand_builtin_macro(tokbuf_ptr)) {
     case 2:
-        pending_string = cur_file_name;
+        queued_string = cur_file_name;
         return '"';
     case 3:
-        __itoa10_far(src_line, ident_buf);
+        __itoa10_far(source_line, ident_buf);
         push_string_source(ident_buf + 1);
         return ident_buf[0];
     case 1:
         return '1';
     case 4:
-        movmem(month_names + (compile_date.da_mon - 1) * 3, ident_buf, 3);
+        movmem(month_names + (cur_date.da_mon - 1) * 3, ident_buf, 3);
         ident_buf[3] = ' ';
-        ident_buf[4] = compile_date.da_day / 10 + '0';
-        ident_buf[5] = compile_date.da_day % 10 + '0';
+        ident_buf[4] = cur_date.da_day / 10 + '0';
+        ident_buf[5] = cur_date.da_day % 10 + '0';
         ident_buf[6] = ' ';
-        __itoa10_far(compile_date.da_year, ident_buf + 7);
-        pending_string = ident_buf;
+        __itoa10_far(cur_date.da_year, ident_buf + 7);
+        queued_string = ident_buf;
         return '"';
     case 5:
-        ident_buf[0] = compile_time.ti_hour / 10 + '0';
-        ident_buf[1] = compile_time.ti_hour % 10 + '0';
+        ident_buf[0] = cur_time.ti_hour / 10 + '0';
+        ident_buf[1] = cur_time.ti_hour % 10 + '0';
         ident_buf[2] = ':';
-        ident_buf[3] = compile_time.ti_min / 10 + '0';
-        ident_buf[4] = compile_time.ti_min % 10 + '0';
+        ident_buf[3] = cur_time.ti_min / 10 + '0';
+        ident_buf[4] = cur_time.ti_min % 10 + '0';
         ident_buf[5] = ':';
-        ident_buf[6] = compile_time.ti_sec / 10 + '0';
-        ident_buf[7] = compile_time.ti_sec % 10 + '0';
+        ident_buf[6] = cur_time.ti_sec / 10 + '0';
+        ident_buf[7] = cur_time.ti_sec % 10 + '0';
         ident_buf[8] = 0;
-        pending_string = ident_buf;
+        queued_string = ident_buf;
         return '"';
     }
-    if (line_mode && strcmp(tokbuf_ptr, "defined") == 0)
+    if (line_mode_on && strcmp(tokbuf_ptr, "defined") == 0)
         return pp_expr_primary();
     if (lookup_macro_for_token()) {
         if (expand_macro_call() == 0)
@@ -577,7 +577,7 @@ static int near pp_expr_primary(void)
 }
 
 /* Copies a number that starts with c into the token buffer. Returns its radix (8, 10, 16), or 0 for a
- * floating constant; token_num_kind gets the kind its suffixes give. */
+ * floating constant; token_kind gets the kind its suffixes give. */
 static int near scan_number(char c)
 {
     int seen_dot;
@@ -600,14 +600,14 @@ static int near scan_number(char c)
     for (;;) {
         switch (c) {
         case '8': case '9':
-            if (radix == 8 && char_class_ptr == char_class[0]) {
+            if (radix == 8 && char_class_p == char_class[0]) {
                 error(0x3c);
                 break;
             }
             tokbuf_putc_escaped(c);
             break;
         case '.':
-            if (char_class_ptr == char_class[0]) {
+            if (char_class_p == char_class[0]) {
                 if (seen_dot)
                     error(0x66);
                 if (seen_exp)
@@ -622,7 +622,7 @@ static int near scan_number(char c)
                 tokbuf_putc_escaped(c);
                 break;
             }
-            if (char_class_ptr == char_class[0] && seen_exp)
+            if (char_class_p == char_class[0] && seen_exp)
                 error(0x68);
             seen_exp = 1;
             radix = 0;
@@ -639,31 +639,31 @@ digit:
             tokbuf_putc_escaped(c);
             break;
 bad_exponent:
-            if (char_class_ptr == char_class[0])
+            if (char_class_p == char_class[0])
                 error(0x69);
             UNGETC();
-            token_num_kind = 0xd;
+            token_kind = 0xd;
             return 0;
         case 'a': case 'b': case 'c': case 'd':
         case 'A': case 'B': case 'C': case 'D':
             if (radix == 16)
                 goto digit;
             UNGETC();
-            token_num_kind = 5;
+            token_kind = 5;
             return radix;
         case 'f': case 'F':
             tokbuf_putc_escaped(c);
             if (radix == 16)
                 break;
-            token_num_kind = 0xc;
+            token_kind = 0xc;
             return 0;
         case 'l': case 'L':
             tokbuf_putc_escaped(c);
             if (seen_dot || seen_exp) {
-                token_num_kind = 0xe;
+                token_kind = 0xe;
                 return 0;
             }
-            token_num_kind = 8;
+            token_kind = 8;
             c = GETC();
             if (c == 'u' || c == 'U')
                 goto unsigned_long;
@@ -673,26 +673,26 @@ unget:
         case 'u': case 'U':
             if (seen_dot || seen_exp) {
                 UNGETC();
-                token_num_kind = 0xd;
+                token_kind = 0xd;
                 return 0;
             }
             tokbuf_putc_escaped(c);
-            token_num_kind = 6;
+            token_kind = 6;
             c = GETC();
             if (c != 'l' && c != 'L')
                 goto unget;
 unsigned_long:
-            token_num_kind = 9;
+            token_kind = 9;
             tokbuf_putc_escaped(c);
             return radix;
         default:
             if (seen_dot || seen_exp) {
                 UNGETC();
-                token_num_kind = 0xd;
+                token_kind = 0xd;
                 return 0;
             }
             UNGETC();
-            token_num_kind = 5;
+            token_kind = 5;
             return radix;
         }
         c = GETC();
@@ -726,21 +726,21 @@ static int near convert_number(int radix)
             c -= '0';
         token_value = token_value * radix + c;
     }
-    c = token_num_kind;
-    switch (token_num_kind) {
+    c = token_kind;
+    switch (token_kind) {
     case 5:
         if (radix == 10) {
             if (token_value > int_kind_limits[7].max)
                 goto make_long;
             if (token_value > int_kind_limits[4].max)
-                token_num_kind = 8;
+                token_kind = 8;
         } else {
             if (token_value > int_kind_limits[7].max)
                 goto make_long;
             if (token_value > int_kind_limits[5].max)
-                token_num_kind = 8;
+                token_kind = 8;
             else if (token_value > int_kind_limits[4].max)
-                token_num_kind = 6;
+                token_kind = 6;
         }
         break;
     case 6:
@@ -750,10 +750,10 @@ static int near convert_number(int radix)
     case 8:
         if (token_value > int_kind_limits[7].max)
 make_long:
-            token_num_kind = 9;
+            token_kind = 9;
         break;
     }
-    if (token_num_kind >= 8 && c < 8)
+    if (token_kind >= 8 && c < 8)
         warning(0xa9);
     return '0';
 }
@@ -782,7 +782,7 @@ static int near lex_char_constant(void)
             v.l = v.c[0];
     }
     token_value = truncate_to_kind(v.i, 5);
-    token_num_kind = 5;
+    token_kind = 5;
     return '0';
 }
 
@@ -839,7 +839,7 @@ again:
             else
                 v += tolower(c) - 'a' + 10;
             if (v > int_kind_limits[1].max) {
-                cur_line = src_line;
+                cur_line_num = source_line;
                 error(0x93);
                 v = 0;
             }
@@ -861,7 +861,7 @@ again:
         for (;;) {
             v = v * 8 + c - '0';
             if (v > int_kind_limits[1].max) {
-                cur_line = src_line;
+                cur_line_num = source_line;
                 error(0x93);
                 v = 0;
             }
@@ -884,7 +884,7 @@ static void near error_unterminated_literal(void)
     error(0x6f);
 }
 
-/* The text of a string literal: from pending_string (__FILE__, __DATE__, __TIME__) or the source. Its
+/* The text of a string literal: from queued_string (__FILE__, __DATE__, __TIME__) or the source. Its
  * length goes to token_value; emit sends the bytes to the data segment. */
 void read_string_literal(int emit)
 {
@@ -892,14 +892,14 @@ void read_string_literal(int emit)
     int c;
 
     *(int *)&token_value = 0;
-    if (pending_string) {
-        for (p = (unsigned char *)pending_string; *p; p++)
+    if (queued_string) {
+        for (p = (unsigned char *)queued_string; *p; p++)
             if (*p != 0xfc) {
                 (*(int *)&token_value)++;
                 if (emit)
                     data_emit_byte(*p);
             }
-        pending_string = 0;
+        queued_string = 0;
     } else {
         while ((c = lex_literal_char('"')) != -1) {
             (*(int *)&token_value)++;

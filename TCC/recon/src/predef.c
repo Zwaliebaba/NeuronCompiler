@@ -3,6 +3,19 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F2E-4FB5, laid out by TCC in identifier-hash order */
+Backend backend;                         /* 4F2E */
+char *code_grp;                          /* 4F9A */
+char *data_grp;                          /* 4F9E */
+char *bss_class;                         /* 4FA2 */
+unsigned bss_split;                      /* 4FA6 */
+struct Type *typ_short;                  /* 4FA8 */
+char *code_class;                        /* 4FAC */
+char *data_class;                        /* 4FB0 */
+unsigned ds_not_dgroup;                  /* 4FB4 */
+
+int asm_seen = 0;                       /* 2266: set by the first asm statement */
+
 ModelEntry model_table[6] = {
     { "__TINY__",    0, 0 },
     { "__SMALL__",   0, 0 },
@@ -48,26 +61,26 @@ void init_predefined_symbols(char *src_name, char *obj_name)
     Intrinsic *ip;
     PseudoReg near *p;
 
-    type_short = basic_type(TK_SHORT, 0);
+    typ_short = basic_type(TK_SHORT, 0);
     code_seg_name = "_text";
     code_class = "code";
-    code_group_name = 0;
+    code_grp = 0;
     data_seg_name = "_data";
-    data_group_name = "dgroup";
+    data_grp = "dgroup";
     data_class = "data";
     bss_group_name = "dgroup";
     bss_seg_name = "_bss";
     bss_class = "bss";
-    separate_bss = 1;
+    bss_split = 1;
     switch (opt_model) {
     case 5:
         data_seg_name = xalloc(strlen(src_name) + 6);
         strcpy(data_seg_name, src_name);
         strcat(data_seg_name, "_data");
-        separate_bss = 0;
+        bss_split = 0;
         bss_group_name = 0;
         bss_class = "";
-        data_group_name = 0;
+        data_grp = 0;
     case 2:
     case 4:
         code_seg_name = xalloc(strlen(src_name) + 6);
@@ -75,9 +88,9 @@ void init_predefined_symbols(char *src_name, char *obj_name)
         strcat(code_seg_name, "_text");
     }
     define_macro(model_table[opt_model].macro, "1 ", -1);
-    model_far_data = model_table[opt_model].far_data;
-    model_far_code = model_table[opt_model].far_code;
-    type_int_func = make_function_type(type_int, 0, 0);
+    is_far_data = model_table[opt_model].far_data;
+    large_code = model_table[opt_model].far_code;
+    ty_int_func = make_function_type(type_int, 0, 0);
     define_macro("__TURBOC__", "0x0200 ", -1);
     define_macro("__MSDOS__", "1 ", -1);
     define_macro(opt_pascal ? "__PASCAL__" : "__CDECL__", "1 ", -1);
@@ -85,9 +98,9 @@ void init_predefined_symbols(char *src_name, char *obj_name)
         code_seg_name = opt_zC_code_seg;
     if (*opt_zP_code_group != '*') {
         if (*opt_zP_code_group == 0)
-            code_group_name = 0;
+            code_grp = 0;
         else
-            code_group_name = opt_zP_code_group;
+            code_grp = opt_zP_code_group;
     }
     if (*opt_zA_code_class != '*')
         code_class = opt_zA_code_class;
@@ -105,17 +118,17 @@ void init_predefined_symbols(char *src_name, char *obj_name)
         data_seg_name = opt_zR_data_seg;
     if (*opt_zS_data_group != '*') {
         if (*opt_zS_data_group == 0)
-            data_group_name = 0;
+            data_grp = 0;
         else
-            data_group_name = opt_zS_data_group;
+            data_grp = opt_zS_data_group;
     }
     if (*opt_zT_data_class != '*')
         data_class = opt_zT_data_class;
     if (*bss_class)
-        separate_bss = 1;
-    ds_not_dgroup = data_group_name == 0 || bss_group_name == 0 || stricmp(data_group_name, bss_group_name) != 0;
+        bss_split = 1;
+    ds_not_dgroup = data_grp == 0 || bss_group_name == 0 || stricmp(data_grp, bss_group_name) != 0;
     if (opt_stack_check) {
-        stk_name = &intern_name(model_far_data ? "_stklen" : "__brklvl", 0)->name;
+        stk_name = &intern_name(is_far_data ? "_stklen" : "__brklvl", 0)->name;
         stklen_sym = check_redeclaration(stk_name, 2, basic_type(TK_UINT, 0), ds_not_dgroup ? 0x100 : 0);
     }
     out_file_name = xalloc(strlen(opt_output_dir) + strlen(src_name) + 6);
@@ -124,10 +137,10 @@ void init_predefined_symbols(char *src_name, char *obj_name)
     strcat(out_file_name, src_name);
     strupr(code_seg_name);
     strupr(code_class);
-    strupr(code_group_name);
+    strupr(code_grp);
     strupr(data_seg_name);
     strupr(data_class);
-    strupr(data_group_name);
+    strupr(data_grp);
     strupr(bss_seg_name);
     strupr(bss_class);
     strupr(bss_group_name);
@@ -136,7 +149,7 @@ void init_predefined_symbols(char *src_name, char *obj_name)
         asm_begin_file(src_name);
     else
         obj_begin_file(obj_name);
-    label_counter = 1;
+    lbl_number = 1;
     if (!opt_keywords) {
         for (p = (PseudoReg near *)pseudo_regs; p < pseudo_regs + 26; p++) {
             reg_name = 0;
@@ -149,6 +162,6 @@ void init_predefined_symbols(char *src_name, char *obj_name)
     for (ip = intrinsics; ip->name; ip++) {
         check_redeclaration(&intern_name(ip->name, 0)->name, 13, 0, 0);
         if (type_kind_flags[ip->ret_kind - 1] & 0x14)
-            ip->ret_kind = model_far_data ? TK_PTR_FAR_B : TK_KIND7_SIZE2;
+            ip->ret_kind = is_far_data ? TK_PTR_FAR_B : TK_KIND7_SIZE2;
     }
 }

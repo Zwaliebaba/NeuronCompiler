@@ -43,7 +43,7 @@ int parse_compound_statement(int scoped)
         parse_statement(&reach);
         next_token();
     }
-    cur_line = src_line;
+    cur_line_num = source_line;
     if (cur_token != TOK_RBRACE)
         error(0x7a);
     if (scoped) {
@@ -101,7 +101,7 @@ again:
     poll_ctrl_break();
     name = 0;
     next_token();
-    cur_line = src_line;
+    cur_line_num = source_line;
     file = token_file;
     line = token_line;
     switch (cur_token) {
@@ -111,10 +111,10 @@ again:
         if (parse_constant_expr(3) == 0)
             return;
         lab = new_label();
-        if (cur_switch == 0)
+        if (active_switch == 0)
             error(0x7b);
-        else if (cur_switch->ncases < 0x101) {
-            for (cs = cur_switch->cases; cs != 0; cs = cs->next)
+        else if (active_switch->ncases < 0x101) {
+            for (cs = active_switch->cases; cs != 0; cs = cs->next)
                 if (cs->value == token_value) {
                     error(0x7c);
                     break;
@@ -122,9 +122,9 @@ again:
             if (cs != 0)
                 goto again;
             cs = arena_alloc(sizeof(struct SwitchCase));
-            cs->next = cur_switch->cases;
-            cur_switch->cases = cs;
-            cur_switch->ncases++;
+            cs->next = active_switch->cases;
+            active_switch->cases = cs;
+            active_switch->ncases++;
             cs->label = lab;
             cs->value = token_value;
         } else
@@ -139,16 +139,16 @@ again:
             unget_token();
             goto again;
         }
-        if (cur_switch == 0) {
+        if (active_switch == 0) {
             error(0x7f);
             goto again;
         }
-        if (cur_switch->default_label != 0) {
+        if (active_switch->default_label != 0) {
             error(0x80);
             goto again;
         }
-        cur_switch->default_label = new_label();
-        stmt_label(cur_switch->default_label);
+        active_switch->default_label = new_label();
+        stmt_label(active_switch->default_label);
         goto again;
 
     case TOK_RBRACE:
@@ -269,8 +269,8 @@ semi_err:
             deferred = make_deferred_expr_stmt(incr, file, line, token_file, token_line);
         } else
             deferred = 0;
-        ctx.prev = loop_ctx_stack;
-        loop_ctx_stack = &ctx;
+        ctx.prev = cur_brk_info;
+        cur_brk_info = &ctx;
         ctx.break_label = new_label();
         ctx.continue_label = new_label();
         ctx.falls_through = 0;
@@ -295,15 +295,15 @@ semi_err:
             stmt_jump(lab2, 0, 0);
         loop_weight_leave();
         *reach = ctx.falls_through;
-        loop_ctx_stack = ctx.prev;
+        cur_brk_info = ctx.prev;
         stmt_label(ctx.break_label);
         return;
 
     case TOK_DO:
         check_unreachable_code(reach);
         what = "Do-while";
-        ctx.prev = loop_ctx_stack;
-        loop_ctx_stack = &ctx;
+        ctx.prev = cur_brk_info;
+        cur_brk_info = &ctx;
         ctx.continue_label = new_label();
         ctx.break_label = new_label();
         ctx.falls_through = 0;
@@ -323,7 +323,7 @@ semi_err:
             return;
         }
         next_token();
-        loop_ctx_stack = ctx.prev;
+        cur_brk_info = ctx.prev;
         stmt_label(ctx.continue_label);
         expr = parse_expression(0, 0);
         if (expr == 0)
@@ -349,8 +349,8 @@ semi_err:
             return;
         }
         next_token();
-        ctx.prev = loop_ctx_stack;
-        loop_ctx_stack = &ctx;
+        ctx.prev = cur_brk_info;
+        cur_brk_info = &ctx;
         ctx.continue_label = new_label();
         ctx.break_label = new_label();
         ctx.falls_through = 0;
@@ -375,7 +375,7 @@ semi_err:
             ((struct StmtJump *)lab2)->sub = file;
             ((struct StmtJump *)lab2)->line = line;
         }
-        loop_ctx_stack = ctx.prev;
+        cur_brk_info = ctx.prev;
         stmt_label(ctx.continue_label);
         if (gen_cond_jump_true(expr, lab, file, line, cfile, cline) != 0)
             ctx.falls_through = 1;
@@ -395,32 +395,32 @@ semi_err:
         if (expr == 0)
             return;
         expr = convert_expr(expr, type_int, 0, 0x6b, 0xa4);
-        saved_switch = cur_switch;
+        saved_switch = active_switch;
         stmt_switch_begin(expr, file, line, token_file, token_line);
         if (cur_token != TOK_RPAREN) {
             syntax_error_recover(0x83, what);
             return;
         }
         ctx.break_label = new_label();
-        if (loop_ctx_stack != 0)
-            ctx.continue_label = loop_ctx_stack->continue_label;
+        if (cur_brk_info != 0)
+            ctx.continue_label = cur_brk_info->continue_label;
         else
             ctx.continue_label = 0;
-        ctx.prev = loop_ctx_stack;
+        ctx.prev = cur_brk_info;
         ctx.falls_through = 0;
-        loop_ctx_stack = &ctx;
+        cur_brk_info = &ctx;
         *reach = 1;
         parse_statement(reach);
-        if (cur_switch->default_label == 0) {
-            cur_switch->default_label = new_label();
-            stmt_label(cur_switch->default_label);
+        if (active_switch->default_label == 0) {
+            active_switch->default_label = new_label();
+            stmt_label(active_switch->default_label);
             *reach = 1;
         } else if (ctx.falls_through)
             *reach = 1;
         stmt_switch_end(reach);
         stmt_label(ctx.break_label);
-        cur_switch = saved_switch;
-        loop_ctx_stack = ctx.prev;
+        active_switch = saved_switch;
+        cur_brk_info = ctx.prev;
         return;
 
     case TOK_BREAK:
@@ -429,11 +429,11 @@ semi_err:
             syntax_error_recover(0x84, "Break");
             return;
         }
-        if (loop_ctx_stack == 0 || loop_ctx_stack->break_label == 0)
+        if (cur_brk_info == 0 || cur_brk_info->break_label == 0)
             error(0x88);
         else {
-            stmt_jump(loop_ctx_stack->break_label, file, line);
-            loop_ctx_stack->falls_through = 1;
+            stmt_jump(cur_brk_info->break_label, file, line);
+            cur_brk_info->falls_through = 1;
         }
         *reach = 0;
         return;
@@ -444,10 +444,10 @@ semi_err:
             syntax_error_recover(0x84, "Continue");
             return;
         }
-        if (loop_ctx_stack == 0 || loop_ctx_stack->continue_label == 0)
+        if (cur_brk_info == 0 || cur_brk_info->continue_label == 0)
             error(0x89);
         else
-            stmt_jump(loop_ctx_stack->continue_label, file, line);
+            stmt_jump(cur_brk_info->continue_label, file, line);
         *reach = 0;
         return;
 
@@ -458,32 +458,32 @@ semi_err:
             expr = parse_expression(0, 0);
             if (expr == 0)
                 return;
-            if (func_return_type->kind == TK_KIND_F)
+            if (fn_ret_type->kind == TK_KIND_F)
                 warning(0xad);
             else
-                expr = convert_switch_selector(expr, func_return_type);
+                expr = convert_switch_selector(expr, fn_ret_type);
             if (struct_needs_hidden_return(expr->type)) {
                 incr = make_global_ref(expr->type, &seg_symbol[SEG_BSS]);
-                incr->u.s.val = func_static_base;
+                incr->u.s.val = statics;
                 expr = build_expr(0x17, incr, expr);
                 stmt_expr(expr, file, line, token_file, token_line);
                 expr = make_global_ref(expr->type, &seg_symbol[SEG_BSS]);
-                expr->u.s.val = func_static_base;
+                expr->u.s.val = statics;
             }
             stmt_return(expr, file, line, token_file, token_line);
-            if (return_kinds == 1)
+            if (ret_kinds == 1)
                 warning(0xae);
-            return_kinds = 2;
+            ret_kinds = 2;
             if (cur_token != TOK_SEMI)
                 syntax_error_recover(0x84, "Return");
         } else {
-            if (func_return_type != type_int && func_return_type->kind != TK_KIND_F)
+            if (fn_ret_type != type_int && fn_ret_type->kind != TK_KIND_F)
                 warning(0xaf);
-            else if (return_kinds == 2)
+            else if (ret_kinds == 2)
                 warning(0xae);
-            return_kinds = 1;
+            ret_kinds = 1;
         }
-        stmt_jump(return_label, 0, 0);
+        stmt_jump(exit_lbl, 0, 0);
         return;
 
     case TOK_LBRACE:

@@ -3,6 +3,27 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5090-50D9, laid out by TCC in identifier-hash order */
+char *cur_param_ident;                   /* 5090 */
+Tag empty_param_list;                    /* 5094 */
+unsigned decl_cc;                        /* 50AE */
+unsigned decl_modifier5;                 /* 50B0 */
+char *dcl_name;                          /* 50B2 */
+Tag *idlist;                             /* 50B6 */
+unsigned decl_ln;                        /* 50BA */
+unsigned dcl_scs;                        /* 50BC */
+unsigned decl_file;                      /* 50BE */
+unsigned char cur_token;                 /* 50C0 */
+char token_kind;                         /* 50C1 */
+unsigned token_file;                     /* 50C2 */
+unsigned token_line;                     /* 50C4 */
+unsigned long token_value;               /* 50C6 */
+char reserved_50ca[6];                   /* 50CA: unreferenced */
+char near *char_class_p;                 /* 50D0 */
+char *declarator_name;                   /* 50D2 */
+unsigned declarator_line;                /* 50D6 */
+unsigned declarator_file;                /* 50D8 */
+
 static Declarator *near parse_declarator_rec(int mode, int outer);
 static Tag *near parse_param_list(int mode);
 static int near parse_cv_qualifiers(void);
@@ -16,8 +37,8 @@ Declarator *parse_declarator(int mode)
 
     if (d == 0)
         return 0;
-    decl_name = declarator_name;
-    decl_line = declarator_line;
+    dcl_name = declarator_name;
+    decl_ln = declarator_line;
     decl_file = declarator_file;
     return d;
 }
@@ -30,7 +51,7 @@ Declarator *parse_param_declarator(void)
 
     if (d == 0)
         return 0;
-    param_name = declarator_name;
+    cur_param_ident = declarator_name;
     return d;
 }
 
@@ -76,7 +97,7 @@ static int near parse_type_modifiers(void)
             model = m;
         }
         next_token();
-        cur_line = src_line;
+        cur_line_num = source_line;
     }
 }
 
@@ -125,7 +146,7 @@ static Declarator *near parse_declarator_rec(int mode, int outer)
         }
         d = new_declarator_node(0, 0, 0, 0, 0, mods);
     }
-    cur_line = src_line;
+    cur_line_num = source_line;
     if (cur_token != TOK_LPAREN && cur_token != TOK_LBRACKET &&
         (mods & 0xff) != 0 && (mods & 0xff) != 7 && (mods & 0xff) != 5)
         error(0x9b);
@@ -146,7 +167,7 @@ static Declarator *near parse_declarator_rec(int mode, int outer)
             declarator_file = file;
             if (params == 0)
                 return 0;
-            if (params == &empty_params) {
+            if (params == &empty_param_list) {
                 mode = 0;
                 params = 0;
             } else if (params->bitpos != 0) {
@@ -174,7 +195,7 @@ static Declarator *near parse_declarator_rec(int mode, int outer)
                 d = new_declarator_node(0x10, 0, 0, d, 0, mods);
         }
         next_token();
-        cur_line = src_line;
+        cur_line_num = source_line;
     }
     return d;
 }
@@ -187,7 +208,7 @@ static Tag *near parse_param_list(int mode)
     Type *t;
 
     if (cur_token == TOK_RPAREN)
-        return &empty_params;
+        return &empty_param_list;
     if (is_decl_specifier_start(cur_token)) {
         tag = xalloc(sizeof(Tag));
         tag->members = 0;
@@ -199,11 +220,11 @@ static Tag *near parse_param_list(int mode)
             t = parse_decl_specifiers();
             if (t == 0)
                 return 0;
-            if (decl_storage_class == 0)
-                decl_storage_class = 6;
-            else if (decl_storage_class != 10) {
+            if (dcl_scs == 0)
+                dcl_scs = 6;
+            else if (dcl_scs != 10) {
                 error(0x8c);
-                decl_storage_class = 6;
+                dcl_scs = 6;
             }
             if (cur_token != TOK_COMMA && cur_token != TOK_RPAREN) {
                 d = parse_param_declarator();
@@ -211,8 +232,8 @@ static Tag *near parse_param_list(int mode)
                     return 0;
                 t = build_declarator_type(d, t);
             } else
-                param_name = 0;
-            declare_prototype_param(tag, param_name, t, decl_storage_class, 6);
+                cur_param_ident = 0;
+            declare_prototype_param(tag, cur_param_ident, t, dcl_scs, 6);
             if (cur_token == TOK_COMMA) {
                 next_token();
                 if (cur_token == TOK_ELLIPSIS) {
@@ -263,8 +284,8 @@ static Tag *near parse_param_list(int mode)
         }
         next_token();
     }
-    decl_params = tag;
-    return &empty_params;
+    idlist = tag;
+    return &empty_param_list;
 }
 
 static int near parse_cv_qualifiers(void)
@@ -295,9 +316,9 @@ static Declarator *near new_declarator_node(int kind, int dim, int quals, Declar
 {
     Declarator *p;
 
-    if (declarator_free != 0) {
-        p = declarator_free;
-        declarator_free = p->next;
+    if (dcl_freelist != 0) {
+        p = dcl_freelist;
+        dcl_freelist = p->next;
     } else
         p = xalloc(sizeof(Declarator));
     p->kind = kind;
@@ -316,7 +337,7 @@ Type *build_declarator_type(Declarator *d, Type *base)
     unsigned mods;
     unsigned flags;
 
-    decl_call_conv = 0;
+    decl_cc = 0;
     decl_modifier5 = 0;
     while (d != 0) {
         next = d->next;
@@ -342,12 +363,12 @@ Type *build_declarator_type(Declarator *d, Type *base)
                 error(0x9b);
             base = make_pointer_type(base, d->quals | d->modifiers & 0xff);
         } else {
-            decl_call_conv = (d->modifiers >> 8) & 0xff;
+            decl_cc = (d->modifiers >> 8) & 0xff;
             if ((d->modifiers & 0xff) == 5)
                 decl_modifier5 = 5;
         }
-        d->next = declarator_free;
-        declarator_free = d;
+        d->next = dcl_freelist;
+        dcl_freelist = d;
         d = next;
     }
     return base;

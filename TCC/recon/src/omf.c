@@ -4,11 +4,18 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F0E-4F1B, laid out by TCC in identifier-hash order */
+char near *omf_rec_ptr;                  /* 4F0E */
+unsigned omf_checksum;                   /* 4F10 */
+char unused_4f12_s[4];                   /* 4F12: unreferenced */
+struct OmfSource *omf_last_source;       /* 4F16 */
+char unused_4f1a_x[2];                   /* 4F1A: unreferenced */
+
 /* Segment and group indices, by SEG_*: [0] is unused. */
 OmfSegGroup omf_seg_groups[5] = {
     { 0, 0, 0, 0, 0 },
-    { &code_group_name, 1, 0, 0, 0 },
-    { &data_group_name, 2, 0, 0, 0 },
+    { &code_grp, 1, 0, 0, 0 },
+    { &data_grp, 2, 0, 0, 0 },
     { 0, 2, 0, 0, 0 },
     { &bss_group_name, 3, 0, 0, 0 },
 };
@@ -55,22 +62,22 @@ int omf_note_source_open(char *name)
 {
     OmfSource *os;
 
-    if (omf_sources == 0) {
-        omf_sources = xalloc(26);
-        os = omf_sources;
+    if (omf_src_list == 0) {
+        omf_src_list = xalloc(26);
+        os = omf_src_list;
     } else {
         os = xalloc(26);
-        omf_sources_tail->next = os;
+        omf_last_source->next = os;
     }
-    omf_sources_tail = os;
+    omf_last_source = os;
     os->next = 0;
     os->name = name;
     os->lines_head = 0;
     os->nlines = 0;
     os->lines_tail = 0;
     os->alias = 0;
-    omf_source_count++;
-    os->index = omf_source_count;
+    omf_srccnt++;
+    os->index = omf_srccnt;
     os->written = 0;
     return os->index;
 }
@@ -80,14 +87,14 @@ int omf_note_source_close(int index)
     OmfSource *p;
     OmfSource *os;
 
-    for (p = omf_sources; p != 0; p = p->next)
+    for (p = omf_src_list; p != 0; p = p->next)
         if (p->index == index)
             break;
     if (p == 0)
         return 0;
     os = xalloc(26);
-    omf_sources_tail->next = os;
-    omf_sources_tail = os;
+    omf_last_source->next = os;
+    omf_last_source = os;
     os->next = 0;
     os->name = p->name;
     while (p->alias != 0)
@@ -96,8 +103,8 @@ int omf_note_source_close(int index)
     os->lines_head = 0;
     os->nlines = 0;
     os->lines_tail = 0;
-    omf_source_count++;
-    os->index = omf_source_count;
+    omf_srccnt++;
+    os->index = omf_srccnt;
     os->written = 0;
     return os->index;
 }
@@ -109,12 +116,12 @@ void omf_add_line_number(int file, int line)
     OmfSource *os;
     DataBlock *b;
 
-    for (os = omf_sources; os != 0; os = os->next)
+    for (os = omf_src_list; os != 0; os = os->next)
         if (os->index == file)
             break;
     if (os == 0)
         return;
-    if (seg_first_block[cur_segment] == 0)
+    if (seg_first_blk[cur_segment] == 0)
         b = omf_new_data_block();
     else
         b = seg_cur_block[cur_segment];
@@ -143,7 +150,7 @@ OmfSource *omf_find_source(int index)
 {
     OmfSource *os;
 
-    for (os = omf_sources; os != 0; os = os->next)
+    for (os = omf_src_list; os != 0; os = os->next)
         if (os->index == index)
             break;
     return os;
@@ -167,7 +174,7 @@ void omf_write_file_info(OmfSource *os)
         *omf_rec_ptr++ = ((char *)&stamp)[1];
         *omf_rec_ptr++ = ((char *)&stamp)[2];
         *omf_rec_ptr++ = ((char *)&stamp)[3];
-        for (p = omf_sources; p != 0; p = p->next)
+        for (p = omf_src_list; p != 0; p = p->next)
             if (p->written > last)
                 last = p->written;
         os->written = last + 1;
@@ -183,17 +190,17 @@ static void near omf_write_line_records(void)
     int n;
 
     n = 0;
-    omf_source_count = 0;
-    for (os = omf_sources; os != 0; os = os->next) {
+    omf_srccnt = 0;
+    for (os = omf_src_list; os != 0; os = os->next) {
         if (os->nlines != 0)
             n = 1;
         os->index = 0;
     }
-    if (n == 0 && omf_sources != 0) {
-        omf_write_file_info(omf_sources);
+    if (n == 0 && omf_src_list != 0) {
+        omf_write_file_info(omf_src_list);
         return;
     }
-    for (os = omf_sources; os != 0; os = os->next) {
+    for (os = omf_src_list; os != 0; os = os->next) {
         if (os->nlines == 0)
             continue;
         omf_write_file_info(os);
@@ -222,12 +229,12 @@ static DataBlock *near omf_new_data_block(void)
 
     b = xalloc(sizeof(DataBlock));
     setmem(b, (char *)b->data - (char *)b, 0);
-    b->start = seg_size[cur_segment];
+    b->start = segment_lens[cur_segment];
     b->next = 0;
-    if (seg_first_block[cur_segment] != 0)
+    if (seg_first_blk[cur_segment] != 0)
         seg_cur_block[cur_segment]->next = b;
     else
-        seg_first_block[cur_segment] = b;
+        seg_first_blk[cur_segment] = b;
     seg_cur_block[cur_segment] = b;
     return b;
 }
@@ -237,7 +244,7 @@ void omf_dump_blocks_as_db(void)
     DataBlock *b;
     unsigned i;
 
-    for (b = seg_first_block[SEG_STRING]; b != 0; b = b->next)
+    for (b = seg_first_blk[SEG_STRING]; b != 0; b = b->next)
         for (i = 0; i < b->used; i++)
             asm_write_db_byte(b->data[i]);
 }
@@ -247,7 +254,7 @@ void omf_add_fixup_entry(int kind, Node *target)
     DataFixup *f;
     DataBlock *b;
 
-    if (seg_first_block[cur_segment] == 0)
+    if (seg_first_blk[cur_segment] == 0)
         b = omf_new_data_block();
     else
         b = seg_cur_block[cur_segment];
@@ -283,7 +290,7 @@ void obj_write_header(char *name)
     omf_put_name("TC86 Borland Turbo C 2.0 ");
     omf_flush_record(0x88);
     lname = 6;
-    if (separate_bss) {
+    if (bss_split) {
         lname = 8;
         omf_seg_groups[SEG_BSS].segdef = 3;
     } else {
@@ -293,13 +300,13 @@ void obj_write_header(char *name)
     omf_seg_groups[SEG_CODE].grpdef = 0;
     omf_seg_groups[SEG_DATA].grpdef = 0;
     omf_seg_groups[SEG_BSS].grpdef = 0;
-    if (code_group_name != 0) {
+    if (code_grp != 0) {
         omf_seg_groups[SEG_CODE].grp_lname = lname;
         lname++;
         omf_seg_groups[SEG_CODE].in_group = 1;
     } else
         omf_seg_groups[SEG_CODE].in_group = 0;
-    if (data_group_name != 0) {
+    if (data_grp != 0) {
         omf_seg_groups[SEG_DATA].grp_lname = lname;
         lname++;
         omf_seg_groups[SEG_DATA].in_group = 1;
@@ -370,27 +377,27 @@ void obj_end_module(void)
     omf_put_name(code_class);
     omf_put_name(data_seg_name);
     omf_put_name(data_class);
-    if (separate_bss) {
+    if (bss_split) {
         omf_put_name(bss_seg_name);
         omf_put_name(bss_class);
     }
-    if (code_group_name != 0)
-        omf_put_name(code_group_name);
-    if (data_group_name != 0)
-        omf_put_name(data_group_name);
+    if (code_grp != 0)
+        omf_put_name(code_grp);
+    if (data_grp != 0)
+        omf_put_name(data_grp);
     if (bss_group_name != 0)
         omf_put_name(bss_group_name);
     omf_flush_record(0x96);
 
     /* SEGDEF */
-    if ((long)seg_size[SEG_DATA] + seg_size[SEG_STRING] + seg_size[SEG_BSS] > 0xffff)
+    if ((long)segment_lens[SEG_DATA] + segment_lens[SEG_STRING] + segment_lens[SEG_BSS] > 0xffff)
         fatal(0x1f);
-    segdef_records[0].seg_len = seg_size[SEG_CODE];
-    segdef_records[2].seg_len = seg_size[SEG_BSS];
-    segdef_records[1].seg_len = seg_size[SEG_DATA] + seg_size[SEG_STRING];
+    segdef_records[0].seg_len = segment_lens[SEG_CODE];
+    segdef_records[2].seg_len = segment_lens[SEG_BSS];
+    segdef_records[1].seg_len = segment_lens[SEG_DATA] + segment_lens[SEG_STRING];
     omf_write_raw_record((unsigned char *)&segdef_records[0]);
     omf_write_raw_record((unsigned char *)&segdef_records[1]);
-    if (separate_bss)
+    if (bss_split)
         omf_write_raw_record((unsigned char *)&segdef_records[2]);
 
     /* GRPDEF */
@@ -414,7 +421,7 @@ void obj_end_module(void)
     /* EXTDEF */
     omf_rec_ptr = work_buf;
     i = 1;
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 2 && sym->uses > 0) {
             sym->offset = i++;
             omf_put_symbol_name(sym);
@@ -441,13 +448,13 @@ void obj_end_module(void)
         omf_flush_record(0x8c);
 
     /* PUBDEF */
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 1) {
             omf_rec_ptr = work_buf;
             *omf_rec_ptr++ = omf_seg_groups[sym->segkind].grpdef;
             *omf_rec_ptr++ = omf_seg_groups[sym->segkind].segdef;
             if (sym->segkind == SEG_STRING)
-                sym->offset += seg_size[SEG_DATA];
+                sym->offset += segment_lens[SEG_DATA];
             omf_put_symbol_name(sym);
             omf_put_word(sym->offset);
             *omf_rec_ptr++ = 0;
@@ -465,17 +472,17 @@ void obj_end_module(void)
                 omf_flush_record(0x88);
             }
         } else if (sym->sclass == 3 && sym->segkind == SEG_STRING)
-            sym->offset += seg_size[SEG_DATA];
+            sym->offset += segment_lens[SEG_DATA];
     }
 
     if (opt_debug_info) {
-        for (sym = file_scope.symbols; sym != 0; sym = sym->next)
+        for (sym = global_scope.symbols; sym != 0; sym = sym->next)
             if (sym->sclass == 3)
                 omf_write_type_debug(sym->type);
         omf_rec_ptr = work_buf;
         omf_put_word(0xe600);
         i = 1;
-        for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+        for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
             if (sym->sclass == 3) {
                 if ((i & 0x3f) == 0) {
                     omf_flush_record(0x88);
@@ -487,7 +494,7 @@ void obj_end_module(void)
                 i++;
             }
         }
-        for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+        for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
             if (sym->sclass == 8 && sym->type->rank != 0) {
                 if ((i & 0x3f) == 0) {
                     omf_flush_record(0x88);
@@ -501,7 +508,7 @@ void obj_end_module(void)
                 *omf_rec_ptr++ = 6;
             }
         }
-        for (tag = file_scope.tags; tag != 0; tag = tag->next) {
+        for (tag = global_scope.tags; tag != 0; tag = tag->next) {
             if (tag->type != 0 && tag->type->rank != 0 && tag->name != 0) {
                 if ((i & 0x3f) == 0) {
                     omf_flush_record(0x88);
@@ -554,7 +561,7 @@ static void near omf_write_type_debug(Type *t)
     if (t->rank != 0)
         return;
     name = "";
-    t->rank = omf_next_type_index++;
+    t->rank = omf_type_no++;
     switch (t->kind) {
     case 19:
         tag = t->tag;
@@ -578,7 +585,7 @@ static void near omf_write_type_debug(Type *t)
         omf_write_type_debug(t->base);
         break;
     default:
-        omf_next_type_index--;
+        omf_type_no--;
         return;
     }
     omf_rec_ptr = work_buf;
@@ -592,7 +599,7 @@ static void near omf_write_type_debug(Type *t)
         *omf_rec_ptr++ = 0;
         omf_put_word(0x8000);
         omf_put_word(0x7fff);
-        omf_next_type_index++;
+        omf_type_no++;
         break;
     case 18:
         *omf_rec_ptr++ = kind;
@@ -705,7 +712,7 @@ void omf_write_comment_e5(void)
 {
     unsigned short off;
 
-    off = seg_size[cur_segment];
+    off = segment_lens[cur_segment];
     omf_begin_record(0x88, 6);
     omf_out_byte(0);
     omf_out_byte(0xe5);
@@ -832,7 +839,7 @@ static void near omf_write_comment_e7(void)
 {
     unsigned short off;
 
-    off = seg_size[cur_segment];
+    off = segment_lens[cur_segment];
     omf_begin_record(0x88, 5);
     omf_out_byte(0);
     omf_out_byte(0xe7);
@@ -847,7 +854,7 @@ void omf_write_global_debug(void)
     Tag *tag;
     int n;
 
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 2 && sym->uses > 0) {
             omf_write_type_debug(sym->type);
             omf_rec_ptr = work_buf;
@@ -872,7 +879,7 @@ void omf_write_global_debug(void)
     omf_rec_ptr = work_buf;
     omf_put_word(0xe600);
     n = 1;
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 3) {
             if ((n & 0x3f) == 0) {
                 omf_flush_record(0x88);
@@ -884,7 +891,7 @@ void omf_write_global_debug(void)
             n++;
         }
     }
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 8 && sym->type->rank != 0) {
             if ((n & 0x3f) == 0) {
                 omf_flush_record(0x88);
@@ -898,7 +905,7 @@ void omf_write_global_debug(void)
             *omf_rec_ptr++ = 6;
         }
     }
-    for (tag = file_scope.tags; tag != 0; tag = tag->next) {
+    for (tag = global_scope.tags; tag != 0; tag = tag->next) {
         if (tag->type != 0 && tag->type->rank != 0 && tag->name != 0) {
             if ((n & 0x3f) == 0) {
                 omf_flush_record(0x88);
@@ -928,7 +935,7 @@ static void near omf_write_segment_data(int seg)
 
     total = 0;
     cur_segment = seg;
-    for (b = seg_first_block[seg]; b != 0; b = b->next) {
+    for (b = seg_first_blk[seg]; b != 0; b = b->next) {
         used = n = b->used;
         omf_rec_ptr = work_buf;
         for (f = b->fixups; f != 0; f = f->next)
@@ -936,7 +943,7 @@ static void near omf_write_segment_data(int seg)
         omf_begin_record(0xa0, n + 4);
         omf_out_byte(seg == SEG_CODE ? 1 : 2);
         if (seg == SEG_STRING)
-            off = b->start + seg_size[SEG_DATA];
+            off = b->start + segment_lens[SEG_DATA];
         else
             off = b->start;
         omf_out_byte(off & 0xff);
@@ -1094,7 +1101,7 @@ void omf_put_data_byte(unsigned char c)
     DataBlock *b;
 
     if (cur_segment != SEG_BSS) {
-        if (seg_first_block[cur_segment] == 0)
+        if (seg_first_blk[cur_segment] == 0)
             b = omf_new_data_block();
         else
             b = seg_cur_block[cur_segment];
@@ -1102,9 +1109,9 @@ void omf_put_data_byte(unsigned char c)
             b = omf_new_data_block();
         b->data[b->used++] = c;
     }
-    if (seg_size[cur_segment] == 0xffff)
+    if (segment_lens[cur_segment] == 0xffff)
         fatal(cur_segment == SEG_CODE ? 0x4d : 0x1f);
-    seg_size[cur_segment]++;
+    segment_lens[cur_segment]++;
 }
 
 void omf_add_fixup_kind3(Node *target)

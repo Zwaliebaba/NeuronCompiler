@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/LOWER.OBJ",
 "base": "23DA:000F",
+"dgroup": "3420",
 "codeseg": "LOWER_TEXT",
 "database": "2E4A",
 "fixups": [
@@ -668,10 +669,10 @@
 "pos": 1522,
 "loc": 1,
 "self": false,
-"target": "PARAM_OFFSET_BASE",
+"target": "SEG:_BSS",
 "disp": 0,
 "exe": "1650",
-"obj": "0000",
+"obj": "0400",
 "addr": "23da:0601"
 },
 {

@@ -1,0 +1,8 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/BDOS.OBJ",
+"base": "332B:000F",
+"dgroup": "3420",
+"codeseg": "BDOS_TEXT",
+"database": null,
+"fixups": []
+}

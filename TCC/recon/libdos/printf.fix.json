@@ -1,0 +1,59 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/PRINTF.OBJ",
+"base": "33E9:0007",
+"dgroup": "3420",
+"codeseg": "PRINTF_TEXT",
+"database": "4CC2",
+"fixups": [
+{
+"pos": 518,
+"loc": 3,
+"self": false,
+"target": "LXURSH@",
+"disp": 0,
+"exe": "ee001e00",
+"obj": "00000000",
+"addr": "33e9:020d"
+},
+{
+"pos": 348,
+"loc": 3,
+"self": false,
+"target": "LDIV@",
+"disp": 0,
+"exe": "0c001e00",
+"obj": "00000000",
+"addr": "33e9:0163"
+},
+{
+"pos": 322,
+"loc": 3,
+"self": false,
+"target": "LMOD@",
+"disp": 0,
+"exe": "15001e00",
+"obj": "00000000",
+"addr": "33e9:0149"
+},
+{
+"pos": 235,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "c24c",
+"obj": "0000",
+"addr": "33e9:00f2"
+},
+{
+"pos": 30,
+"loc": 3,
+"self": false,
+"target": "SEG:PRINTF_TEXT",
+"disp": 0,
+"exe": "2d00e923",
+"obj": "26000000",
+"addr": "33e9:0025"
+}
+]
+}

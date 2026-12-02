@@ -4,6 +4,20 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4FCA-4FF3, laid out by TCC in identifier-hash order */
+unsigned ctrl_break_count;               /* 4FCA */
+char unused_4fcc_2[2];                   /* 4FCC: unreferenced */
+struct DosDate cur_date;                 /* 4FCE */
+struct DosTime cur_time;                 /* 4FD2 */
+int any_failed;                          /* 4FD6 */
+char unused_buf_4fd8[4];                 /* 4FD8: unreferenced */
+SearchDir *inc_paths;                    /* 4FDC */
+SearchDir *lib_paths;                    /* 4FE0 */
+struct CmdlineDefine *cmdline_tail;      /* 4FE4 */
+void *int18_vector;                      /* 4FE8 */
+void *int23_vector;                      /* 4FEC */
+struct CmdlineDefine *cmdline_macros;    /* 4FF0 */
+
 #define FN_EXTENSION 2            /* fnsplit() flag, as in dir.h */
 
 typedef struct ExecBlock {        /* DOS EXEC (int 21h/4Bh) parameter block */
@@ -75,7 +89,7 @@ static void near find_library(char *name, int try_cwd);
 /* int 23h: restore int 18h, remove the output file and return with carry set, so that DOS ends the program. */
 void huge ctrl_break_handler(void)
 {
-    setvect(0x18, saved_int18);
+    setvect(0x18, int18_vector);
     out_abort();
     set_carry();
 }
@@ -85,16 +99,16 @@ int cdecl main(int argc, char **argv)
     char **files;
     int nfiles;
 
-    saved_int18 = getvect(0x18);
+    int18_vector = getvect(0x18);
     setvect(0x18, int18_dispatch);
-    getdate(&compile_date);
-    gettime(&compile_time);
+    getdate(&cur_date);
+    gettime(&cur_time);
     print_string(banner);
     if (argc == 1)
         usage();
-    saved_int23 = getvect(0x23);
+    int23_vector = getvect(0x23);
     setvect(0x23, ctrl_break_handler);
-    if (setjmp(top_level_jmpbuf))
+    if (setjmp(toplevel_jmpbuf))
         exit(1);
     parse_options(argc, argv);
     if (opt_object_name)
@@ -111,7 +125,7 @@ int cdecl main(int argc, char **argv)
     link_program(nfiles, files);
     arena_release_all();
     printf(available_memory_fmt, mem_low_water);
-    exit(have_source_files ? 1 : 0);
+    exit(any_failed ? 1 : 0);
 }
 
 static void near print_string(char *s)
@@ -170,7 +184,7 @@ static void near add_command_line_file(char *arg)
             save = max_errors;
             max_errors = 0;
             error(157, arg);
-            have_source_files = 1;
+            any_failed = 1;
             max_errors = save;
         }
     }
@@ -231,7 +245,7 @@ void run_assembler(char *file, int remove_src, int ignore_objname)
     if (status == 11)
         exit(1);
     if (status)
-        have_source_files = 1;
+        any_failed = 1;
     else if (remove_src)
         unlink(src);
 }
@@ -243,7 +257,7 @@ static void near compile_file_and_report(char *filename)
     r = compile_file(filename);
     if (r || error_count) {
         printf(compile_errors_fmt, error_count);
-        have_source_files = 1;
+        any_failed = 1;
     }
 }
 
@@ -309,7 +323,7 @@ static void near link_program(int nfiles, char **files)
 
     if (opt_compile_only)
         return;
-    if (have_source_files > 0)
+    if (any_failed > 0)
         return;
     i = out_create("turboc.$ln");
     if (i < 0)
@@ -360,7 +374,7 @@ static void near link_program(int nfiles, char **files)
     i = run_program("tlink.exe", " @turboc.$ln");
     unlink("turboc.$ln");
     if (i >= 1)
-        have_source_files = 1;
+        any_failed = 1;
 }
 
 static int near is_lib_file(char *name)
@@ -391,8 +405,8 @@ static int near run_program(char *prog, char *cmdtail)
         error(32, prog);
         exit(1);
     }
-    setvect(0x23, saved_int23);
-    setvect(0x18, saved_int18);
+    setvect(0x23, int23_vector);
+    setvect(0x18, int18_vector);
     r = __dos_exec(path, 0, &blk);
     setvect(0x18, int18_dispatch);
     setvect(0x23, ctrl_break_handler);
@@ -461,7 +475,7 @@ void add_cmdline_define(char *name, char *value)
     CmdlineDefine *d;
     char *p;
 
-    for (d = cmdline_defines; d; d = d->next)
+    for (d = cmdline_macros; d; d = d->next)
         if (strcmp(name, &d->text) == 0) {
             warning(186, name);
             return;
@@ -472,10 +486,10 @@ void add_cmdline_define(char *name, char *value)
     p += strlen(p) + 1;
     strcpy(p, value);
     strcat(p, " ");
-    if (cmdline_defines)
+    if (cmdline_macros)
         cmdline_tail->next = d;
     else
-        cmdline_defines = d;
+        cmdline_macros = d;
     cmdline_tail = d;
     d->next = 0;
 }
@@ -486,12 +500,12 @@ void remove_cmdline_define(char *name)
     CmdlineDefine *prev;
 
     prev = 0;
-    for (d = cmdline_defines; d; prev = d, d = d->next)
+    for (d = cmdline_macros; d; prev = d, d = d->next)
         if (strcmp(name, &d->text) == 0) {
             if (prev)
                 prev->next = d->next;
             else
-                cmdline_defines = d->next;
+                cmdline_macros = d->next;
             return;
         }
 }
@@ -501,27 +515,27 @@ void reverse_search_paths(void)
     SearchDir *d;
     SearchDir *next;
 
-    d = include_paths;
-    include_paths = 0;
+    d = inc_paths;
+    inc_paths = 0;
     while (d) {
         next = d->next;
-        d->next = include_paths;
-        include_paths = d;
+        d->next = inc_paths;
+        inc_paths = d;
         d = next;
     }
-    d = library_paths;
-    library_paths = 0;
+    d = lib_paths;
+    lib_paths = 0;
     while (d) {
         next = d->next;
-        d->next = library_paths;
-        library_paths = d;
+        d->next = lib_paths;
+        lib_paths = d;
         d = next;
     }
 }
 
 void add_include_paths(char *list)
 {
-    add_search_paths(list, &include_paths);
+    add_search_paths(list, &inc_paths);
 }
 
 static void near add_search_paths(char *list, SearchDir **head)
@@ -547,7 +561,7 @@ static void near add_search_paths(char *list, SearchDir **head)
 
 void add_library_paths(char *list)
 {
-    add_search_paths(list, &library_paths);
+    add_search_paths(list, &lib_paths);
 }
 
 static void near find_library(char *name, int try_cwd)
@@ -556,7 +570,7 @@ static void near find_library(char *name, int try_cwd)
     struct ffblk ff;
 
     if (name[1] != ':' && *name != '\\' && *name != '/' && (try_cwd == 0 || findfirst(name, &ff, 0) < 0))
-        for (d = library_paths; d; d = d->next) {
+        for (d = lib_paths; d; d = d->next) {
             strcpy(work_buf, d->dir);
             strcat(work_buf, name);
             if (findfirst(work_buf, &ff, 0) >= 0)
@@ -569,7 +583,7 @@ int search_include_paths(void)
 {
     SearchDir *d;
 
-    for (d = include_paths; d; d = d->next) {
+    for (d = inc_paths; d; d = d->next) {
         strcpy(work_buf, d->dir);
         strcat(work_buf, ident_buf);
         if (open_source_file(work_buf))
@@ -583,7 +597,7 @@ void define_cmdline_macros(void)
     CmdlineDefine *d;
     char *name;
 
-    for (d = cmdline_defines; d; d = d->next) {
+    for (d = cmdline_macros; d; d = d->next) {
         name = &d->text;
         define_macro(name, name + strlen(name) + 1, -1);
     }

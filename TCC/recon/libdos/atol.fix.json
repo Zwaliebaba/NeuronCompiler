@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/ATOL.OBJ",
+"base": "331B:0009",
+"dgroup": "3420",
+"codeseg": "ATOL_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 67,
+"loc": 3,
+"self": false,
+"target": "LXMUL@",
+"disp": 0,
+"exe": "0b008923",
+"obj": "00000000",
+"addr": "331b:004c"
+}
+]
+}

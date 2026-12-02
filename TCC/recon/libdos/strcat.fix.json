@@ -1,0 +1,69 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/STRCAT.OBJ",
+"base": "33BC:000C",
+"dgroup": "3420",
+"codeseg": "STRCAT_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 115,
+"loc": 3,
+"self": false,
+"target": "MOVMEM",
+"disp": 0,
+"exe": "0f008a23",
+"obj": "00000000",
+"addr": "33bc:007f"
+},
+{
+"pos": 83,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33bc:005f"
+},
+{
+"pos": 70,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33bc:0052"
+},
+{
+"pos": 44,
+"loc": 3,
+"self": false,
+"target": "MOVMEM",
+"disp": 0,
+"exe": "0f008a23",
+"obj": "00000000",
+"addr": "33bc:0038"
+},
+{
+"pos": 37,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33bc:0031"
+},
+{
+"pos": 16,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33bc:001c"
+}
+]
+}

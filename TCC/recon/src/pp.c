@@ -3,6 +3,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5022-502B, laid out by TCC in identifier-hash order */
+struct IfState *if_stack;                /* 5022 */
+char unused_area_5026[4];                /* 5026: unreferenced */
+unsigned directive_code;                 /* 502A */
+
 static void near pp_pragma(int c);
 static void near pp_error(int c);
 static void near pp_include(int c);
@@ -33,7 +38,7 @@ PpDirective pp_directive_table[12] = {
     { "line",     9, 0, pp_line }
 };
 
-/* Reads a directive name after '#', looks it up in pp_directive_table and sets pp_directive_code. With
+/* Reads a directive name after '#', looks it up in pp_directive_table and sets directive_code. With
  * execute != 0 it calls the handler with the first character after the name; with 0 (pp_skip_false_group)
  * it only classifies the directive. Unknown name: E38. */
 void pp_directive(int execute)
@@ -44,10 +49,10 @@ void pp_directive(int execute)
 
     c = pp_skip_space_getc(' ');
     if (c == '\r' || c == EOF_CHAR) {
-        pp_directive_code = 0;
+        directive_code = 0;
         return;
     }
-    cur_line = src_line;
+    cur_line_num = source_line;
     p = ident_buf;
     while (_ctype[c + 1] & 0x0c) {
         *p++ = c;
@@ -58,16 +63,16 @@ void pp_directive(int execute)
     for (d = pp_directive_table; d < pp_directive_table + 12; d++) {
         if (strcmp(d->name, ident_buf) == 0) {
             if (execute) {
-                cur_line = src_line;
+                cur_line_num = source_line;
                 d->handler(c);
             } else {
-                pp_directive_code = d->code;
+                directive_code = d->code;
                 UNGETC();
             }
             return;
         }
     }
-    pp_directive_code = 0;
+    directive_code = 0;
     error(0x26, ident_buf);                 /* Unknown preprocessor directive: '%s' */
     pp_skip_to_eol(c);
 }
@@ -87,11 +92,11 @@ static int near pragma_warn(int c)
             for (i = 0, w = warning_table; w->code[0] != 0; w++, i++) {
                 if (w->code[0] == ident_buf[0] && w->code[1] == ident_buf[1] && w->code[2] == ident_buf[2]) {
                     if (sign == '.')
-                        warning_flags[i] = w->default_on;
+                        warning_switches[i] = w->default_on;
                     else if (sign == '+')
-                        warning_flags[i] = 1;
+                        warning_switches[i] = 1;
                     else
-                        warning_flags[i] = 0;
+                        warning_switches[i] = 0;
                 }
             }
             if (w != 0)
@@ -108,7 +113,7 @@ static int near pragma_inline(int c)
     if (!opt_asm_output) {
         if (opt_object_name != 0 && *opt_object_name == ' ')
             opt_object_name = out_file_name;
-        longjmp(top_level_jmpbuf, 2);
+        longjmp(toplevel_jmpbuf, 2);
     }
     return c;
 }
@@ -116,7 +121,7 @@ static int near pragma_inline(int c)
 /* #pragma saveregs */
 static int near pragma_saveregs(int c)
 {
-    saveregs_pending = 1;
+    saveregs_on = 1;
     return c;
 }
 
@@ -349,7 +354,7 @@ static void near push_if_state(int state)
     s = mem_alloc(sizeof(IfState));
     s->prev = if_stack;
     s->state = state;
-    s->line = src_line - 1;
+    s->line = source_line - 1;
     if_stack = s;
 }
 
@@ -360,9 +365,9 @@ static void near pp_if(int c)
     UNGETC();
     if (c == 0 || token_value == 0) {
         pp_skip_false_group(2, 0);
-        if (pp_directive_code == 8)
+        if (directive_code == 8)
             push_if_state(2);
-        else if (pp_directive_code == 10)
+        else if (directive_code == 10)
             push_if_state(1);
     } else
         push_if_state(1);
@@ -381,7 +386,7 @@ static void near pp_ifdef(int c)
         push_if_state(1);
     else {
         pp_skip_false_group(1, 1);
-        if (pp_directive_code == 8)
+        if (directive_code == 8)
             push_if_state(2);
     }
 }
@@ -399,7 +404,7 @@ static void near pp_ifndef(int c)
         push_if_state(1);
     else {
         pp_skip_false_group(1, 1);
-        if (pp_directive_code == 8)
+        if (directive_code == 8)
             push_if_state(2);
     }
 }
@@ -428,7 +433,7 @@ static void near pp_elif(int c)
         pp_skip_to_eol(c);
         do
             pp_skip_false_group(2, 1);
-        while (pp_directive_code == 10 || pp_directive_code == 8);
+        while (directive_code == 10 || directive_code == 8);
         p = if_stack;
         if_stack = p->prev;
         mem_free(p);
@@ -479,7 +484,7 @@ static void near pp_line(int c)
             strcpy(cur_file_name, s);
         }
     }
-    src_line = n - 1;
+    source_line = n - 1;
 }
 
 /* Reads an identifier into ident_buf, truncated to the significant length; returns the next character. */
@@ -504,7 +509,7 @@ void pp_skip_false_group(int mode, int taken)
     register int depth;
     int c;
 
-    line = src_line;
+    line = source_line;
     depth = 0;
     for (;;) {
         c = pp_skip_space_getc(GETC());
@@ -514,11 +519,11 @@ void pp_skip_false_group(int mode, int taken)
         }
         if (c == '#') {
             pp_directive(0);
-            if (pp_directive_code == 7 || pp_directive_code == 4 || pp_directive_code == 5)
+            if (directive_code == 7 || directive_code == 4 || directive_code == 5)
                 depth++;
-            else if (pp_directive_code == 6)
+            else if (directive_code == 6)
                 depth--;
-            else if (pp_directive_code == 8 && depth == 0) {
+            else if (directive_code == 8 && depth == 0) {
                 if (mode == 1)
                     depth--;
                 else if (mode == 2) {
@@ -528,7 +533,7 @@ void pp_skip_false_group(int mode, int taken)
                         mode = 0;
                 } else
                     error(0x33);
-            } else if (pp_directive_code == 10 && depth == 0) {
+            } else if (directive_code == 10 && depth == 0) {
                 if (mode != 2)
                     error(0x30);
                 else if (taken == 0) {

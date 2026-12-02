@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/OPEN.OBJ",
+"base": "3390:0004",
+"dgroup": "3420",
+"codeseg": "OPEN_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 19,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "3390:0017"
+}
+]
+}

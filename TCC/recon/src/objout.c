@@ -3,8 +3,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F0C-4F0D, laid out by TCC in identifier-hash order */
+unsigned frame_reg_noted;                /* 4F0C */
+
 #define DST ((InsnOperand near *)&insn_dst)
-#define SRC ((InsnOperand near *)&insn_src)
+#define SRC ((InsnOperand near *)&insn_source)
 
 static void near obj_add_fixup(char kind, void *target);
 static void near obj_note_frame_reg(InsnOperand near *op);
@@ -141,7 +144,7 @@ void obj_emit_code_item(CodeItem *item)
         omf_put_data_byte(0);
         break;
     case 2:
-        *(unsigned *)item->u.label->user_next = seg_size[SEG_CODE];
+        *(unsigned *)item->u.label->user_next = segment_lens[SEG_CODE];
         break;
     case 4:
         omf_put_data_byte(item->sub);
@@ -245,7 +248,7 @@ void obj_select_segment3(void)
 
 void obj_begin_bss_segment(void)
 {
-    if (separate_bss == 0)
+    if (bss_split == 0)
         obj_begin_data_segment();
     else
         cur_segment = SEG_BSS;
@@ -275,9 +278,9 @@ void obj_slot10_emit_word(int w)
 void obj_slot01_define_symbol(unsigned n)
 {
     if (cur_segment == SEG_BSS) {
-        if ((long)seg_size[SEG_BSS] + n >= 0xffffL)
+        if ((long)segment_lens[SEG_BSS] + n >= 0xffffL)
             fatal(0x1f);
-        seg_size[SEG_BSS] += n;
+        segment_lens[SEG_BSS] += n;
     } else if (cur_segment == SEG_STRING) {
         for (; n > 0; n--)
             data_emit_byte(0);
@@ -289,13 +292,13 @@ void obj_slot01_define_symbol(unsigned n)
 
 void obj_slot19_align(int align)
 {
-    if (opt_word_align != 0 && align > 1 && (seg_size[cur_segment] & 1))
+    if (opt_word_align != 0 && align > 1 && (segment_lens[cur_segment] & 1))
         omf_put_data_byte(0);
 }
 
 void obj_emit_label(Symbol *sym)
 {
-    sym->offset = seg_size[cur_segment];
+    sym->offset = segment_lens[cur_segment];
     sym->segkind = cur_segment;
 }
 
@@ -304,10 +307,10 @@ void obj_begin_proc(Symbol *sym)
     code_flush_bytes();
     code_flush_all();
     cur_segment = SEG_CODE;
-    sym->offset = seg_size[SEG_CODE];
+    sym->offset = segment_lens[SEG_CODE];
     sym->segkind = SEG_CODE;
     if (opt_debug_info != 0)
-        code_marker_d(&func_scope);
+        code_marker_d(&outer_func_scope);
     code_resolve_and_emit();
 }
 
@@ -408,7 +411,7 @@ static void near obj_fixup_helper(char near *name)
     obj_add_fixup(11, declare_runtime_helper(name));
 }
 
-/* Backend slot 17: encodes one instruction from insn_dst and insn_src. */
+/* Backend slot 17: encodes one instruction from insn_dst and insn_source. */
 void obj_emit_insn(int insn, int form)
 {
     int r;
@@ -439,9 +442,9 @@ void obj_emit_insn(int insn, int form)
         }
         break;
     case I_IN:
-        if (insn_src.kind == 4) {
+        if (insn_source.kind == 4) {
             obj_put_code_byte(0xe4);
-            obj_put_code_byte(insn_src.value);
+            obj_put_code_byte(insn_source.value);
         } else
             obj_put_code_byte(0xec);
         break;
@@ -522,7 +525,7 @@ void obj_emit_insn(int insn, int form)
         }
         break;
     case I_ENTER:
-        obj_slot10_emit_word(insn_src.value);
+        obj_slot10_emit_word(insn_source.value);
         obj_put_code_byte(0);
         break;
     case I_DEC:
@@ -606,7 +609,7 @@ void obj_emit_insn(int insn, int form)
         }
         break;
     case I_MOV:
-        if (insn_src.kind == 4 || insn_src.kind == 2 || insn_src.kind == 3) {
+        if (insn_source.kind == 4 || insn_source.kind == 2 || insn_source.kind == 3) {
             if (insn_dst.kind == 1) {
                 op = reg_code[insn_dst.reg] + 0xb0;
                 if (form > 2)
@@ -633,16 +636,16 @@ void obj_emit_insn(int insn, int form)
                 obj_put_modrm(SRC, r);
                 break;
             }
-            if (insn_src.kind == 1) {
-                r = segreg_prefix(insn_src.reg);
+            if (insn_source.kind == 1) {
+                r = segreg_prefix(insn_source.reg);
                 if (r >= 0) {
                     obj_put_code_byte(0x8c);
                     obj_put_modrm(DST, r);
                     break;
                 }
             }
-            if ((insn_dst.reg == R_AX || insn_dst.reg == R_AL) && insn_src.kind != 1 && insn_src.reg == 0
-                && insn_src.b2 == 0) {
+            if ((insn_dst.reg == R_AX || insn_dst.reg == R_AL) && insn_source.kind != 1 && insn_source.reg == 0
+                && insn_source.b2 == 0) {
                 op = 0x9a;
                 if (form > 2)
                     op++;
@@ -655,21 +658,21 @@ void obj_emit_insn(int insn, int form)
             obj_put_modrm(SRC, r);
             break;
         }
-        r = segreg_prefix(insn_src.reg);
+        r = segreg_prefix(insn_source.reg);
         if (r >= 0) {
             obj_put_code_byte(0x8c);
             obj_put_modrm(DST, r);
             break;
         }
-        if ((insn_src.reg == R_AX || insn_src.reg == R_AL) && insn_dst.reg == 0 && insn_dst.b2 == 0) {
+        if ((insn_source.reg == R_AX || insn_source.reg == R_AL) && insn_dst.reg == 0 && insn_dst.b2 == 0) {
             op = 0x9c;
             if (form > 2)
                 op++;
             obj_put_modrm(DST, op);
             break;
         }
-        r = reg_code[insn_src.reg] << 3;
-        insn_src = insn_dst;
+        r = reg_code[insn_source.reg] << 3;
+        insn_source = insn_dst;
         obj_put_code_byte(op);
         obj_put_modrm(SRC, r);
         break;
@@ -692,8 +695,8 @@ void obj_emit_insn(int insn, int form)
                 op += 2;
             r = reg_code[insn_dst.reg] << 3;
         } else {
-            r = reg_code[insn_src.reg] << 3;
-            insn_src = insn_dst;
+            r = reg_code[insn_source.reg] << 3;
+            insn_source = insn_dst;
         }
         obj_put_code_byte(op);
         obj_put_modrm(SRC, r);
@@ -707,7 +710,7 @@ void obj_emit_insn(int insn, int form)
     case I_SAR:
     case I_RCL:
     case I_RCR:
-        if (insn_src.kind == 4 && insn_src.value != 1) {
+        if (insn_source.kind == 4 && insn_source.value != 1) {
             op = 0xc0;
             if (form > 2)
                 op++;
@@ -715,7 +718,7 @@ void obj_emit_insn(int insn, int form)
             op = 0xd0;
             if (form > 2)
                 op++;
-            if (insn_src.kind != 4)
+            if (insn_source.kind != 4)
                 op += 2;
         }
         obj_put_code_byte(op);
@@ -730,20 +733,20 @@ void obj_emit_insn(int insn, int form)
         else
             r = 0x38;
         obj_put_modrm(DST, r);
-        if (insn_src.kind == 4 && insn_src.value != 1)
-            obj_put_code_byte(insn_src.value & 0xff);
+        if (insn_source.kind == 4 && insn_source.value != 1)
+            obj_put_code_byte(insn_source.value & 0xff);
         break;
     case I_RET_3D:
-        if (insn_src.kind != 0) {
+        if (insn_source.kind != 0) {
             obj_put_code_byte(0xca);
-            obj_slot10_emit_word(insn_src.value);
+            obj_slot10_emit_word(insn_source.value);
         } else
             obj_put_code_byte(0xcb);
         break;
     case I_RET:
-        if (insn_src.kind != 0) {
+        if (insn_source.kind != 0) {
             obj_put_code_byte(0xc2);
-            obj_slot10_emit_word(insn_src.value);
+            obj_slot10_emit_word(insn_source.value);
         } else
             obj_put_code_byte(0xc3);
         break;
@@ -776,7 +779,7 @@ void obj_emit_insn(int insn, int form)
         obj_put_code_word(0);
         break;
     case I_DW:
-        insn_src = insn_dst;
+        insn_source = insn_dst;
         obj_put_immediate(5, 0);
         break;
     case I_DD:
@@ -816,12 +819,12 @@ static int near obj_encode_short_form(int insn, int form)
     int sz;
     int op;
 
-    switch (insn_src.kind) {
+    switch (insn_source.kind) {
     case 2:
     case 3:
     case 4:
-        if (insn_src.kind == 4) {
-            sz = insn_src.value & 0xff80;
+        if (insn_source.kind == 4) {
+            sz = insn_source.value & 0xff80;
             if (form > 2 && (sz == 0 || sz == -0x80))
                 sz = 2;
             else
@@ -902,25 +905,25 @@ static int near obj_encode_short_form(int insn, int form)
     return 0;
 }
 
-/* Writes the immediate of insn_src: a byte, or a word unless nohigh; with a fixup for an address. */
+/* Writes the immediate of insn_source: a byte, or a word unless nohigh; with a fixup for an address. */
 static void near obj_put_immediate(int form, int nohigh)
 {
-    switch (insn_src.kind) {
+    switch (insn_source.kind) {
     case 4:
-        obj_put_code_byte(insn_src.value & 0xff);
+        obj_put_code_byte(insn_source.value & 0xff);
         if (form > 2 && nohigh == 0)
-            obj_put_code_byte(insn_src.value >> 8);
+            obj_put_code_byte(insn_source.value >> 8);
         break;
     case 5:
-        if (insn_src.sym == 0)
+        if (insn_source.sym == 0)
             goto word;
     case 2:
-        obj_fixup_kind2(insn_src.sym);
+        obj_fixup_kind2(insn_source.sym);
     word:
-        obj_put_code_word(insn_src.value);
+        obj_put_code_word(insn_source.value);
         break;
     default:
-        obj_fixup_kind4(insn_src.sym);
+        obj_fixup_kind4(insn_source.sym);
         obj_put_code_word(0);
     }
 }

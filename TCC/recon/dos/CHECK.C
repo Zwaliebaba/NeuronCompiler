@@ -4,6 +4,9 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:752E-752F, laid out by TCC in identifier-hash order */
+unsigned arg_number;                     /* 752E */
+
 static Node *near make_array_address(Type *elem, Node *n);
 static Node *near check_pointer_compare(Node *n, Type *t);
 static Node *near pointer_scale(Node *n);
@@ -74,7 +77,7 @@ Node *expr_identifier(char *name)
 
     sym = lookup_symbol(name);
     if (sym == 0) {
-        if (line_mode)
+        if (line_mode_on)
             return make_int_const(type_int, 0L);
         error(0x48, name);
         if (cur_func_name == 0)
@@ -449,14 +452,14 @@ Node *check_assignment_in_condition(Node *n)
 
 /* Promotes a call argument (or each argument of an OP_ARGLIST chain); a structure passed by value is
  * reported. */
-static Node *near check_struct_by_value(Node *n)
+static Node *near promote_args(Node *n)
 {
     Node *p;
 
     if (n == 0)
         return 0;
     if (n->op == OP_ARGLIST) {
-        n->u.b.left = check_struct_by_value(n->u.b.left);
+        n->u.b.left = promote_args(n->u.b.left);
         p = n->u.b.right;
     } else
         p = n;
@@ -1086,9 +1089,9 @@ Node *build_call_expr(Node *fn, Node *args)
     params = t->tag;
     arg_number = 1;
     if (params != 0)
-        args = check_too_few_args(params->bitpos, params->members, check_struct_by_value(args), name);
+        args = check_too_few_args(params->bitpos, params->members, promote_args(args), name);
     else if (!intrinsic) {
-        args = check_struct_by_value(args);
+        args = promote_args(args);
         if (fn->op == OP_GLOBAL)
             warning(0xbf, name);
         else

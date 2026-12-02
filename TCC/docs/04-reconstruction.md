@@ -234,8 +234,21 @@ These were learned from the three modules. Each was tested by compiling variants
   - The program was checked in.
 - **Corrections from the matched modules.** Each module's match fixed what Ghidra had wrong: prototypes (parameter count, order, near/far, `int` vs `char`), struct layouts (`Type` is 16 bytes, `Symbol.sclass`/`segkind` are signed, `RegTrack` starts with two near pointers), table bounds and start addresses (`regtrack[26]` at 0020, `omf_seg_groups[5]` at 1BFE, `asm_seg_groups[5]` at 0CDC, `reg_desc[36]`), about 40 newly named tables, and functions Ghidra had missed or split (`code_flush_all`, `obj_slot00_begin_proc`, `asm_slot00_begin_proc`, `asm_slot09_emit_nop_seq`, `obj_end_module_stub`). `warning_enabled` turned out to be `warning_flags - 0xA2` (rule 44); the 4 bytes at 5038 are `lex_source_5038`. Ghidra was checked in after each batch.
 
-## Next steps
+## Status: complete, relinked
 
-- **DGROUP 3420:0232–02FB belongs to no code module.** It holds per-TypeKind tables: `kind_size_class` (0232), `machine_kind` (023E), `promoted_kind` (0268), `kind_is_float` (0292), `type_size` (02A8) and `type_align` (02D2). It sits between `frame`'s data and `asmstmt`'s, so it is probably a data-only module linked between them. Rebuilding it needs `objcmp` to accept a module with no code segment.
-- **Re-link.** Every object now exists; linking them with the Turbo C 2.0 run-time library should reproduce TCC.EXE as a whole.
-- **Ghidra cleanup.** Several reports listed names that describe the code better (`regtrack_forget_flags` finds a register holding 0, `check_struct_by_value` promotes call arguments). They are noted as comments, not renamed, because renaming means changing the sources too.
+**TCC.EXE is rebuilt completely and relinks byte-identically.** `sh recon/tools/relink.sh` does the whole check:
+1. Builds the 49 application modules in `recon/src/` and the 50 startup and library modules in `recon/lib/`.
+2. Checks that every one of them matches, with 0 bytes different.
+3. Links them with the original TLINK 2.0.
+4. Compares the result with TCC.EXE: header, all 2,937 relocations and the image are identical.
+
+What made the relink possible:
+- **`kindtab.c`:** the data-only module of per-TypeKind tables at 3420:0232–02FB.
+- **`globals.c` and `globals2.c`:** two data-only modules. `globals.c` holds the message table and string pool 33B4–47C3; between them they define most of the large `_BSS` block 50DA–74AF.
+- **Every uninitialized global is now defined in its owning module.** Names were chosen so that TCC's hash ordering of `_BSS` reproduces the addresses (rule 102); 84 globals were renamed for this. The ownership table is in the agent report summarised in `docs/07-tcc-runtime.md`.
+- **The startup code and private run-time library:** see `docs/07-tcc-runtime.md`.
+
+Remaining cosmetics:
+- Some names forced by the hash windows are clumsy (`curtypepool`, `first_func_x748b`, `codequeued`). They can be swapped for nicer names that hash into the same window.
+- The 16 `unused_*` gap variables are unreferenced storage whose real names are unknown.
+- `tccgen.h` was edited by hand for the relink (renames, `cdecl _envseg`, `warning_table[35]`). Regenerate it from Ghidra only after checking that the output matches.

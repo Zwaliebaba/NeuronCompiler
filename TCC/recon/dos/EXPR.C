@@ -32,7 +32,7 @@ static Node *near parse_unary_expr(char *name, int flag)
     Type *t;
     int i;
 
-    cur_line = src_line;
+    cur_line_num = source_line;
     if (name == 0) {
         switch (cur_token) {
         case TOK_STAR:
@@ -156,28 +156,28 @@ static Node *near parse_unary_expr(char *name, int flag)
         case TOK_IDENT:
             id = (char *)token_value;
             if (next_token() == TOK_LPAREN && lookup_symbol(id) == 0) {
-                if (warning_flags[29] == 0)
+                if (warning_switches[29] == 0)
                     warning(0xbd, id);
                 i = 0;
                 if (opt_pascal)
                     i = 0x80;
-                if (model_far_code)
+                if (large_code)
                     i |= 0x100;
-                check_redeclaration(id, 2, type_int_func, i);
+                check_redeclaration(id, 2, ty_int_func, i);
             }
             n = expr_identifier(id);
             break;
         case TOK_INTCONST:
-            n = make_int_const(basic_type(token_num_kind, 0), token_value);
+            n = make_int_const(basic_type(token_kind, 0), token_value);
             next_token();
             break;
         case TOK_FLOATCONST:
-            n = make_float_const((char *)&token_value, token_num_kind);
+            n = make_float_const((char *)&token_value, token_kind);
             next_token();
             break;
         case TOK_STRING:
             backend.select_segment3();
-            i = seg_size[SEG_STRING];
+            i = segment_lens[SEG_STRING];
             len = 0;
             do {
                 read_string_literal(flag);
@@ -198,14 +198,14 @@ static Node *near parse_unary_expr(char *name, int flag)
         }
     } else {
         if (cur_token == TOK_LPAREN && lookup_symbol(name) == 0) {
-            if (warning_flags[29] == 0)
+            if (warning_switches[29] == 0)
                 warning(0xbd, name);
             i = 0;
             if (opt_pascal)
                 i = 0x80;
-            if (model_far_code)
+            if (large_code)
                 i |= 0x100;
-            check_redeclaration(name, 2, type_int_func, i);
+            check_redeclaration(name, 2, ty_int_func, i);
         }
         n = expr_identifier(name);
     }
@@ -240,7 +240,7 @@ static Node *near parse_unary_expr(char *name, int flag)
                     return 0;
                 }
             }
-            cur_line = src_line;
+            cur_line_num = source_line;
             n = build_call_expr(n, n2);
             break;
         case TOK_DOT:
@@ -248,7 +248,7 @@ static Node *near parse_unary_expr(char *name, int flag)
                 syntax_error_recover(0x73);
                 return 0;
             }
-            cur_line = src_line;
+            cur_line_num = source_line;
             if (n->kind == TK_NONE)
                 break;
             if (n->kind != TK_STRUCT) {
@@ -268,7 +268,7 @@ member:
                 syntax_error_recover(0x74);
                 return 0;
             }
-            cur_line = src_line;
+            cur_line_num = source_line;
             if (n->kind == TK_NONE)
                 break;
             if ((type_kind_flags[n->kind - 1] & 0x14) && n->type->base->kind == TK_STRUCT)
@@ -317,7 +317,7 @@ static Node *near parse_binary_expr(int prec, char *name, int stop, int op, int 
         if (p == 0)
             break;
         bop = binop_op[cur_token];
-        cur_line = line = src_line;
+        cur_line_num = line = source_line;
         if (bop != op && prec >= 7 && p >= 7
             && ((prec <= 12 && p <= 12) || (prec == 13 && p == 12) || (prec == 12 && p == 13)))
             warning(0xb5);
@@ -338,7 +338,7 @@ static Node *near parse_binary_expr(int prec, char *name, int stop, int op, int 
             rhs2 = parse_binary_expr(binop_prec[TOK_QUESTION], 0, stop, 0, flag);
             if (rhs2 == 0)
                 return 0;
-            cur_line = line;
+            cur_line_num = line;
             rhs = build_expr(OP_COLON, rhs, rhs2);
             left = build_expr(OP_COND, left, rhs);
         } else {
@@ -346,7 +346,7 @@ static Node *near parse_binary_expr(int prec, char *name, int stop, int op, int 
             rhs = parse_binary_expr(p, 0, stop, bop, flag);
             if (rhs == 0)
                 return 0;
-            cur_line = line;
+            cur_line_num = line;
             if (bop == OP_COMMA) {
                 if (stop == 1)
                     left = make_node(OP_ARGLIST, type_int, left, rhs);
@@ -365,7 +365,7 @@ Type *parse_type_name(void)
     Declarator *d;
 
     t = parse_decl_specifiers();
-    if (decl_storage_class != 0)
+    if (dcl_scs != 0)
         error(0x8c);
     if (t == 0)
         return 0;
@@ -408,10 +408,10 @@ int parse_constant_expr(int mode)
         }
         break;
     case 5:
-        line_mode = 1;
+        line_mode_on = 1;
         next_token();
         n = parse_binary_expr(0, 0, 4, 0, 1);
-        line_mode = 0;
+        line_mode_on = 0;
         if (cur_token != TOK_NEWLINE) {
             error(0x3b);
             token_value = 0;

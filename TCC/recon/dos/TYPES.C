@@ -10,6 +10,9 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5040-504F, laid out by TCC in identifier-hash order */
+struct Type type_key;                    /* 5040 */
+
 static void near error_not_allowed_type(void);
 
 /* The labels at the start of the data, string and BSS segments, indexed by SEG_*. */
@@ -44,7 +47,7 @@ static Type *near intern_type(char kind, int dim, void *tag, char bitpos, Type *
     type_key.bitpos = bitpos;
     type_key.tag = tag;
     asm cld
-    for (chunk = type_chunks; chunk != type_chunk_cur; chunk = chunk->next) {
+    for (chunk = type_list; chunk != curtypepool; chunk = chunk->next) {
         asm les bx, chunk
 scan_full:
         asm cmp bx, 280h
@@ -86,8 +89,8 @@ not_found:
     else {
         chunk->next = xalloc(sizeof(TypeChunk));
         chunk = chunk->next;
-        chunk->prev = type_chunk_cur;
-        type_chunk_cur = chunk;
+        chunk->prev = curtypepool;
+        curtypepool = chunk;
         chunk->next = 0;
         type_free = (Type *)chunk->data + 1;
         result = (Type *)chunk->data;
@@ -214,7 +217,7 @@ Type *make_function_type(Type *t, Tag *params, int flags)
         if ((flags & 0x38) == 0) {
             if (opt_model == 5)
                 flags |= 0x20;
-            if (model_far_code)
+            if (large_code)
                 flags |= 8;
             else
                 flags |= 0x10;
@@ -267,14 +270,14 @@ static int near pointer_kind(Type *t, int *pflags)
     default:
         if (t->kind == TK_KIND_11) {
             fflags = t->flags;
-            if (!model_far_code && !(fflags & 8)) {
+            if (!large_code && !(fflags & 8)) {
                 kind = 7;
                 mod = 2;
             } else {
                 kind = 0xb;
                 mod = 5;
             }
-        } else if (model_far_data) {
+        } else if (is_far_data) {
             kind = 0xb;
             mod = 5;
         } else {

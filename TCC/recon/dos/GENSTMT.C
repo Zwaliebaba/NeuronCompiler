@@ -4,6 +4,9 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:500C-500D, laid out by TCC in identifier-hash order */
+unsigned building_stmt_list;             /* 500C */
+
 /* nonzero for the operators whose evaluation has an effect (no 'Code has no effect' warning) */
 char op_has_effect[66] = {
     1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -38,7 +41,7 @@ void mark_expr_uses(Node *n)
 
     if (n == 0)
         return;
-    cur_line = src_line;
+    cur_line_num = source_line;
     switch (n->op) {
     case OP_REGVAR:
         note_si_di_use(n->u.s.sym->offset);
@@ -139,7 +142,7 @@ void stmt_emit_deferred(StmtExpr *s, char *file_name)
 
     saved = cur_file_name;
     cur_file_name = file_name;
-    cur_line = s->line;
+    cur_line_num = s->line;
     mark_expr_uses(s->expr);
     cur_file_name = saved;
     stmt_append((Stmt *)s);
@@ -334,13 +337,13 @@ StmtJump *stmt_jump(Label *target, int cond, int line)
 
 static void near stmt_append(Stmt *s)
 {
-    s->prev = stmt_tail;
-    if (stmt_tail != 0)
-        stmt_tail->next = s;
+    s->prev = fn_stmt_last;
+    if (fn_stmt_last != 0)
+        fn_stmt_last->next = s;
     else
-        stmt_head = s;
+        fn_stmt_list = s;
     s->next = 0;
-    stmt_tail = s;
+    fn_stmt_last = s;
 }
 
 void stmt_label(Label *label)
@@ -356,13 +359,13 @@ void stmt_label(Label *label)
 void gen_function_body(struct StmtScope *scope, int file, int line)
 {
     if (error_count == 0) {
-        cur_line = src_line;
+        cur_line_num = source_line;
         if (opt_jump_opt)
             optimize_jumps();
         (*backend.begin_code_segment)();
         gen_function_prologue();
         building_stmt_list = 0;
-        gen_stmt_list(stmt_head);
+        gen_stmt_list(fn_stmt_list);
         gen_function_epilogue(scope, file, line);
     }
 }
@@ -371,7 +374,7 @@ void begin_function_body(int file, int line)
 {
     func_line = line;
     func_file = file;
-    stmt_head = stmt_tail = 0;
+    fn_stmt_list = fn_stmt_last = 0;
     func_has_asm = 0;
     building_stmt_list = 1;
     regalloc_init();
@@ -407,26 +410,26 @@ void stmt_scope_end(StmtScope *begin)
 void stmt_switch_begin(Node *e, int file, int line, int end_file, int end_line)
 {
     e = fold_tree(e);
-    cur_switch = arena_alloc(sizeof(StmtSwitch));
-    cur_switch->ncases = 0;
-    cur_switch->default_label = 0;
-    cur_switch->cases = 0;
-    cur_switch->kind = 3;
-    cur_switch->file = file;
-    cur_switch->line = line;
-    cur_switch->end_file = end_file;
-    cur_switch->end_line = end_line;
+    active_switch = arena_alloc(sizeof(StmtSwitch));
+    active_switch->ncases = 0;
+    active_switch->default_label = 0;
+    active_switch->cases = 0;
+    active_switch->kind = 3;
+    active_switch->file = file;
+    active_switch->line = line;
+    active_switch->end_file = end_file;
+    active_switch->end_line = end_line;
     mark_expr_uses(e);
-    cur_switch->expr = e;
-    stmt_append((Stmt *)cur_switch);
+    active_switch->expr = e;
+    stmt_append((Stmt *)active_switch);
 }
 
 void stmt_switch_end(int *reach)
 {
     SwitchCase *c;
 
-    cur_switch->default_label->refs++;
-    for (c = cur_switch->cases; c != 0; c = c->next)
+    active_switch->default_label->refs++;
+    for (c = active_switch->cases; c != 0; c = c->next)
         c->label->refs++;
 }
 

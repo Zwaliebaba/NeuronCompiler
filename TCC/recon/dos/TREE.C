@@ -3,6 +3,8 @@
 
 #include "tcc.h"
 
+char ld_one[10] = { 0, 0, 0, 0, 0, 0, 0, 0x80, 0xff, 0x3f }; /* 2FF4: long double 1.0 */
+
 static int near tree_has_call(Node *n);
 static Node *near copy_node(Node *n);
 static Node *near copy_tree_strip_postincdec(Node *n);
@@ -136,7 +138,7 @@ Label *new_label(void)
     l = arena_alloc(sizeof(Label));
     setmem(l, sizeof(Label), 0);
     l->op = 5;
-    l->id = label_counter++;
+    l->id = lbl_number++;
     l->user_next = l->user_prev = l;
     return l;
 }

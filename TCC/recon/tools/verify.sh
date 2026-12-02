@@ -18,6 +18,7 @@ for m in "$@"; do
   line=$(awk -v m="$m" '$1==m' "$MODULES")
   [ -z "$line" ] && { echo "$m: not in $MODULES"; fail=1; continue; }
   start=$(echo "$line" | awk '{print $2}'); data=$(echo "$line" | awk '{print $5}')
+  [ "$start" = "-" ] && start=1000:0000           # data-only module: no code to compare
   M=$(echo "$m" | tr 'a-z' 'A-Z')
   extra=""; [ "$data" != "-" ] && extra="--data=$data"
   python "$R/tools/objcmp.py" "$DOS/$M.OBJ" "$start" $extra --exe="$EXE" --dgroup=$DGROUP --fixups="$DOS/$m.fix.json" --quiet || fail=1

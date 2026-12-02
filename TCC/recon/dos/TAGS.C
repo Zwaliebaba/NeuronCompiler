@@ -14,7 +14,7 @@ Tag *lookup_tag(char *name)
         for (t = s->tags; t != 0; t = t->next)
             if (t->name == name)
                 return t;
-    for (t = file_scope.tags; t != 0; t = t->next)
+    for (t = global_scope.tags; t != 0; t = t->next)
         if (t->name == name)
             return t;
     return 0;
@@ -28,7 +28,7 @@ Tag *declare_tag(char *name, int kind)
     if (cur_scope != 0)
         s = cur_scope;
     else
-        s = &file_scope;
+        s = &global_scope;
     if (name != 0)
         for (t = s->tags; t != 0; t = t->next)
             if (t->name == name) {
@@ -60,7 +60,7 @@ Member *lookup_struct_member(char *name, Tag *tag, int quiet)
     for (s = cur_scope; s != 0; s = s->outer)
         if (!find_member_in_struct(s, name, &found))
             return found;
-    if (find_member_in_struct(&file_scope, name, &found) && found != 0 && !quiet)
+    if (find_member_in_struct(&global_scope, name, &found) && found != 0 && !quiet)
         warning(0xa2, name);                    /* '%s' not part of structure */
     return found;
 }

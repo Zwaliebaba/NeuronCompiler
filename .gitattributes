@@ -1,7 +1,66 @@
 ###############################################################################
-# Normalize every text file to LF in the repository.
+# Set default behavior to automatically normalize line endings.
 ###############################################################################
 * text=auto
+
+###############################################################################
+# Set default behavior for command prompt diff.
+#
+# This is need for earlier builds of msysgit that does not have it on by
+# default for csharp files.
+# Note: This is only used by command line
+###############################################################################
+#*.cs     diff=csharp
+
+###############################################################################
+# Set the merge driver for project and solution files
+#
+# Merging from the command prompt will add diff markers to the files if there
+# are conflicts (Merging from VS is not affected by the settings below, in VS
+# the diff markers are never inserted). Diff markers may cause the following 
+# file extensions to fail to load in VS. An alternative would be to treat
+# these files as binary and thus will always conflict and require user
+# intervention with every merge. To do so, just uncomment the entries below
+###############################################################################
+#*.sln       merge=binary
+#*.csproj    merge=binary
+#*.vbproj    merge=binary
+#*.vcxproj   merge=binary
+#*.vcproj    merge=binary
+#*.dbproj    merge=binary
+#*.fsproj    merge=binary
+#*.lsproj    merge=binary
+#*.wixproj   merge=binary
+#*.modelproj merge=binary
+#*.sqlproj   merge=binary
+#*.wwaproj   merge=binary
+
+###############################################################################
+# behavior for image files
+#
+# image files are treated as binary by default.
+###############################################################################
+#*.jpg   binary
+#*.png   binary
+#*.gif   binary
+
+###############################################################################
+# diff behavior for common document formats
+# 
+# Convert binary document formats to text before diffing them. This feature
+# is only available from the command line. Turn it on by uncommenting the 
+# entries below.
+###############################################################################
+#*.doc   diff=astextplain
+#*.DOC   diff=astextplain
+#*.docx  diff=astextplain
+#*.DOCX  diff=astextplain
+#*.dot   diff=astextplain
+#*.DOT   diff=astextplain
+#*.pdf   diff=astextplain
+#*.PDF   diff=astextplain
+#*.rtf   diff=astextplain
+#*.RTF   diff=astextplain
 
 ###############################################################################
 # Line endings, kept in step with /.editorconfig (AGENTS.md §4)
@@ -12,42 +71,34 @@
 # every editor that honours it obeys. Two files disagreeing about one file is how a whole-file
 # diff turns up inside a one-line change, so the formats .editorconfig is explicit about are
 # explicit here too. Change one, change the other in the same commit.
-#
-# Pinning the C sources matters more here than in most trees. This tree is built on Linux
-# and Windows alike, and the compiler will one day compile itself and hash its own sources
-# into CodeView file checksums (Design/10-codeview.md). Left to core.autocrlf, a Linux and a
-# Windows checkout of one commit hold different bytes; pinned, they hold the same ones.
 ###############################################################################
 
-# CRLF in the working tree: the C sources and the X-macro tables, the cmd scripts (cmd.exe
-# misparses labels in LF files), and the root configuration files.
-*.c             text eol=crlf
+# CRLF in the working tree: Windows sources, and the files Visual Studio rewrites wholesale.
+*.cpp           text eol=crlf
 *.h             text eol=crlf
-*.def           text eol=crlf
-*.inc           text eol=crlf
-*.cmd           text eol=crlf
-*.bat           text eol=crlf
+*.hlsl          text eol=crlf
+*.vcxproj       text eol=crlf
+*.filters       text eol=crlf
+*.slnx          text eol=crlf
+*.sln           text eol=crlf
+*.props         text eol=crlf
+*.targets       text eol=crlf
+*.json          text eol=crlf
 .clang-format   text eol=crlf
 .clang-tidy     text eol=crlf
 .editorconfig   text eol=crlf
 .gitattributes  text eol=crlf
 .gitignore      text eol=crlf
 
-# LF in the working tree: what make, the POSIX shell and the CI runner read. GNU make on
-# Linux passes a trailing CR into every recipe command.
-Makefile        text eol=lf
-*.sh            text eol=lf
+# LF in the working tree: what the Linux CI job reads, and what reads the same either way.
 *.py            text eol=lf
+*.sh            text eol=lf
 *.yml           text eol=lf
 *.yaml          text eol=lf
 *.md            text eol=lf
 
-###############################################################################
-# Binary inputs and outputs. Test fixtures that are objects, images or PDBs must
-# never be normalized.
-###############################################################################
-*.obj           binary
-*.lib           binary
-*.exe           binary
-*.dll           binary
-*.pdb           binary
+# The Visual Studio resource editor writes these as UTF-16 and rewrites them wholesale. Git's
+# own heuristic usually calls them binary on the NUL bytes; saying so outright means a
+# normalization pass can never corrupt one.
+*.rc            -text
+*.rc2           -text

@@ -4,6 +4,9 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4CF4-4CF7, laid out by TCC in identifier-hash order */
+Scope *cur_scope;                        /* 4CF4 */
+
 /* An interned name is the name field of its Ident (ident.c). */
 #define NAME_IDENT(name) ((Ident *)((name) - 10))
 
@@ -51,7 +54,7 @@ Symbol *check_redeclaration(char *name, int sclass, Type *type, int flags)
     int seg5 = flags & 0x100;             /* a new extern gets segkind 5 */
 
     if (name == 0) {
-        static_label_count++;
+        static_count++;
         return 0;
     }
     id = NAME_IDENT(name);
@@ -101,7 +104,7 @@ Symbol *check_redeclaration(char *name, int sclass, Type *type, int flags)
     else
         id->binding = sym;
     sym->sclass = sclass;
-    sym->segkind = separate_bss ? 4 : 2;
+    sym->segkind = bss_split ? 4 : 2;
     if (type->kind == TK_KIND_11)
         sym->segkind = 1;
     sym->type = type;
@@ -111,10 +114,10 @@ Symbol *check_redeclaration(char *name, int sclass, Type *type, int flags)
     sym->offset = 0;
     switch (sclass) {
     case 13:
-        sym->offset = intrinsic_count++;
+        sym->offset = intrin_num++;
         break;
     case 11:
-        sym->offset = ++static_label_count;
+        sym->offset = ++static_count;
         break;
     case 2:
         if (seg5)
@@ -162,7 +165,7 @@ redeclared:         error_redeclared(name);
     sym->next = cur_scope->symbols;
     cur_scope->symbols = sym;
     sym->sclass = sclass;
-    sym->segkind = separate_bss ? 4 : 2;
+    sym->segkind = bss_split ? 4 : 2;
     sym->type = type;
     sym->name = name;
     sym->flags = flags & 0x7f;
@@ -297,20 +300,20 @@ void check_file_scope_symbols(void)
     Ident *id;
     int i;
 
-    for (tag = file_scope.tags; tag != 0; tag = tag->next)
+    for (tag = global_scope.tags; tag != 0; tag = tag->next)
         if (tag->offset == 0 && tag->kind != 3) {
             warning(0xb8, tag->name);
             tag->size = 1;
         }
-    file_scope.symbols = 0;
+    global_scope.symbols = 0;
     for (i = 0; i < 1024; i++)
-        for (id = ident_hash[i]; id != 0; id = id->next) {
+        for (id = ident_tab[i]; id != 0; id = id->next) {
             sym = id->binding;
             if (sym != 0 && sym->sclass == 12)
                 sym = sym->next;
             if (sym != 0) {
-                sym->next = file_scope.symbols;
-                file_scope.symbols = sym;
+                sym->next = global_scope.symbols;
+                global_scope.symbols = sym;
                 switch ((char)sym->sclass) {
                 case 3:
                     if (!(sym->flags & 1))
@@ -330,7 +333,7 @@ void check_file_scope_symbols(void)
                 }
             }
         }
-    seg_symbol[SEG_STRING].offset = seg_size[SEG_DATA];
+    seg_symbol[SEG_STRING].offset = segment_lens[SEG_DATA];
     seg_symbol[SEG_STRING].segkind = 2;
 }
 

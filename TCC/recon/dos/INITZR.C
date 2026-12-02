@@ -110,7 +110,7 @@ static Type *near parse_initializer(Type *type, int offset, int outermost)
         tag = type->tag;
         m = tag->members;
         init_bits_value = 0;
-        init_bits_pending = 0;
+        init_bf_count = 0;
         if (tag->kind == 2) {
             if (parse_initializer(m->type, 0, 0) == 0)
                 return 0;
@@ -135,15 +135,15 @@ static Type *near parse_initializer(Type *type, int offset, int outermost)
             seen = 1;
             n = 0;
             while (m) {
-                if (init_bits_pending) {
-                    while (m->offset != init_offset) {
+                if (init_bf_count) {
+                    while (m->offset != init_data_where) {
                         init_emit_byte(init_bits_value);
                         init_bits_value >>= 8;
-                        init_offset++;
+                        init_data_where++;
                         n++;
                     }
                     if (init_bits_value == 0)
-                        init_bits_pending = 0;
+                        init_bf_count = 0;
                 }
                 align = type_alignment(m->type);
                 if (opt_word_align && align > 1 && n % align) {
@@ -167,15 +167,15 @@ static Type *near parse_initializer(Type *type, int offset, int outermost)
             n = 0;
             while (cur_token != TOK_RBRACE && m) {
                 seen = 1;
-                if (init_bits_pending) {
-                    while (m->offset > init_offset) {
+                if (init_bf_count) {
+                    while (m->offset > init_data_where) {
                         init_emit_byte(init_bits_value);
                         init_bits_value >>= 8;
-                        init_offset++;
+                        init_data_where++;
                         n++;
                     }
                     if (init_bits_value == 0)
-                        init_bits_pending = 0;
+                        init_bf_count = 0;
                 }
                 align = type_alignment(m->type);
                 if (opt_word_align && align > 1 && n % align) {
@@ -201,13 +201,13 @@ static Type *near parse_initializer(Type *type, int offset, int outermost)
         }
         if (!seen)
             error(0x97);
-        if (init_bits_pending) {
+        if (init_bf_count) {
             while (init_bits_value) {
                 init_emit_byte(init_bits_value);
                 init_bits_value >>= 8;
                 n++;
             }
-            init_bits_pending = 0;
+            init_bf_count = 0;
         }
         if (tag->size > n)
             (*backend.define_symbol)(tag->size - n);
@@ -218,14 +218,14 @@ static Type *near parse_initializer(Type *type, int offset, int outermost)
         if (e == 0)
             return 0;
         e = convert_expr(e, type->base, 0, 0x6b, 0xa4);
-        if (!init_bits_pending)
+        if (!init_bf_count)
             init_bits_value = 0;
-        init_bits_pending = 1;
+        init_bf_count = 1;
         if (e->op != OP_ICONST)
             error(0x95);            /* Illegal initialization */
         bits = ((1 << type->dim) - 1) & (int)e->u.ival;
         init_bits_value += bits << type->bitpos;
-        init_offset = offset;
+        init_data_where = offset;
         if (braced) {
             if (cur_token != TOK_RBRACE) {
                 syntax_error_recover(0x97);
@@ -293,7 +293,7 @@ void parse_local_initializer(Symbol *sym)
     if ((cur_token == TOK_LBRACE || cur_token == TOK_STRING) && (t->kind == TK_ARRAY || t->kind == TK_STRUCT)) {
         (*backend.begin_data_segment)();
         (*backend.align)(type_alignment(t));
-        off = seg_size[SEG_DATA];
+        off = segment_lens[SEG_DATA];
         t = parse_static_initializer(t);
         if (t != 0)
             sym->type = t;

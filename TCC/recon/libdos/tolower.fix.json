@@ -1,0 +1,29 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/TOLOWER.OBJ",
+"base": "33E0:0009",
+"dgroup": "3420",
+"codeseg": "TOLOWER_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 48,
+"loc": 1,
+"self": false,
+"target": "__ctype",
+"disp": 0,
+"exe": "b94b",
+"obj": "0100",
+"addr": "33e0:0039"
+},
+{
+"pos": 12,
+"loc": 1,
+"self": false,
+"target": "__ctype",
+"disp": 0,
+"exe": "b94b",
+"obj": "0100",
+"addr": "33e0:0015"
+}
+]
+}

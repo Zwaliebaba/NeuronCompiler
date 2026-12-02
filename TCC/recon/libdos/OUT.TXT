@@ -1,0 +1,96 @@
+==== C0
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   C0.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  502k
+
+==== LDIV
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LDIV.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  504k
+
+==== LLSH
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LLSH.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== LRSH
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LRSH.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== LURSH
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LURSH.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== LXMUL
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LXMUL.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  505k
+
+==== PADA
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   PADA.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  505k
+
+==== PADD
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   PADD.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  505k
+
+==== PSBP
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   PSBP.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== SCOPY
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   SCOPY.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== SETCARRY
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   SETCARRY.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  506k
+
+==== LTOA10
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LTOA10.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  504k
+

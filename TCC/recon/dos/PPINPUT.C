@@ -53,7 +53,7 @@ void skip_comment(void)
     int line;
     register int c, depth;
 
-    line = src_line;
+    line = source_line;
     depth = 0;
     for (;;) {
         c = GETC();

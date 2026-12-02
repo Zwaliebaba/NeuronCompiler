@@ -394,7 +394,7 @@ struct MacroArg { /* 11 bytes */
 
 struct WarningEntry { /* 4 bytes */
     char code[3]; /* -w code, e.g. 'amp' */
-    unsigned char default_on; /* copied to warning_flags by reset_compiler_state */
+    unsigned char default_on; /* copied to warning_switches by reset_compiler_state */
 };
 
 struct SwitchCase { /* 10 bytes */
@@ -507,7 +507,7 @@ struct StmtCond { /* 24 bytes */
 };
 
 /* ---- DGROUP globals */
-extern unsigned _envseg; /* 3420:001e */
+extern unsigned cdecl _envseg; /* 3420:001e */
 extern struct IntRange int_kind_limits[8]; /* 3420:122c */
 extern unsigned char modend_record[6]; /* 3420:1c30 */
 extern struct OmfSegdefRec segdef_records[3]; /* 3420:1c36 */
@@ -561,7 +561,7 @@ extern char s_STDC___3420_2e58; /* 3420:2e58 */
 extern char pp_pragma_table_init; /* 3420:2ec4 */
 extern char newline_text[2]; /* 3420:2f3c */
 extern char eof_text[2]; /* 3420:2f4c */
-extern struct WarningEntry warning_table[34]; /* 3420:3578 */
+extern struct WarningEntry warning_table[35]; /* 3420:3578 */
 extern struct KeywordEntry keywords_group0[11]; /* 3420:47d6 */
 extern struct KeywordEntry keywords_group1[3]; /* 3420:4802 */
 extern struct KeywordEntry keywords_group2[2]; /* 3420:480e */
@@ -582,98 +582,98 @@ extern unsigned asm_open_segment; /* 3420:4f00 */
 extern unsigned frame_reg_noted; /* 3420:4f0c */
 extern char near *omf_rec_ptr; /* 3420:4f0e */
 extern unsigned omf_checksum; /* 3420:4f10 */
-extern struct OmfSource *omf_sources_tail; /* 3420:4f16 */
+extern struct OmfSource *omf_last_source; /* 3420:4f16 */
 extern char *bss_seg_name; /* 3420:4f1c */
 extern unsigned cur_segment; /* 3420:4f20 */
 extern char *code_seg_name; /* 3420:4f22 */
 extern char *data_seg_name; /* 3420:4f26 */
 extern char *bss_group_name; /* 3420:4f2a */
-extern char *code_group_name; /* 3420:4f9a */
-extern char *data_group_name; /* 3420:4f9e */
+extern char *code_grp; /* 3420:4f9a */
+extern char *data_grp; /* 3420:4f9e */
 extern char *bss_class; /* 3420:4fa2 */
-extern unsigned separate_bss; /* 3420:4fa6 */
-extern struct Type *type_short; /* 3420:4fa8 */
+extern unsigned bss_split; /* 3420:4fa6 */
+extern struct Type *typ_short; /* 3420:4fa8 */
 extern char *code_class; /* 3420:4fac */
 extern char *data_class; /* 3420:4fb0 */
 extern unsigned ds_not_dgroup; /* 3420:4fb4 */
 extern char *config_text; /* 3420:4fc4 */
 extern unsigned ctrl_break_count; /* 3420:4fca */
-extern struct DosDate compile_date; /* 3420:4fce */
-extern struct DosTime compile_time; /* 3420:4fd2 */
-extern void *saved_int18; /* 3420:4fe8 */
-extern void *saved_int23; /* 3420:4fec */
-extern struct CmdlineDefine *cmdline_defines; /* 3420:4ff0 */
+extern struct DosDate cur_date; /* 3420:4fce */
+extern struct DosTime cur_time; /* 3420:4fd2 */
+extern void *int18_vector; /* 3420:4fe8 */
+extern void *int23_vector; /* 3420:4fec */
+extern struct CmdlineDefine *cmdline_macros; /* 3420:4ff0 */
 extern unsigned func_has_asm; /* 3420:4ffe */
 extern unsigned jumps_changed; /* 3420:5000 */
 extern unsigned building_stmt_list; /* 3420:500c */
 extern char near *code_flush_ptr; /* 3420:500e */
-extern char near *code_chunk_start; /* 3420:5010 */
+extern char near *code_chunk_pos; /* 3420:5010 */
 extern struct Symbol *stklen_sym; /* 3420:5012 */
-extern unsigned param_offset_base; /* 3420:5016 */
+extern unsigned param_offset; /* 3420:5016 */
 extern char near *tokbuf_ptr; /* 3420:501c */
-extern struct Ident *cur_ident; /* 3420:501e */
+extern struct Ident *current_ident; /* 3420:501e */
 extern struct IfState *if_stack; /* 3420:5022 */
-extern unsigned pp_directive_code; /* 3420:502a */
-extern struct Source *macro_source_free; /* 3420:5030 */
+extern unsigned directive_code; /* 3420:502a */
+extern struct Source *src_free; /* 3420:5030 */
 extern struct Source *cur_file_source; /* 3420:503c */
 extern struct Type type_key; /* 3420:5040 */
-extern struct Scope func_scope; /* 3420:5050 */
+extern struct Scope outer_func_scope; /* 3420:5050 */
 extern struct Symbol *cur_func; /* 3420:5066 */
-extern struct Label *return_label; /* 3420:5072 */
-extern unsigned func_static_base; /* 3420:5076 */
+extern struct Label *exit_lbl; /* 3420:5072 */
+extern unsigned statics; /* 3420:5076 */
 extern unsigned frame_size; /* 3420:5078 */
-extern struct Type *func_return_type; /* 3420:507a */
-extern unsigned char return_kinds; /* 3420:507e */
+extern struct Type *fn_ret_type; /* 3420:507a */
+extern unsigned char ret_kinds; /* 3420:507e */
 extern unsigned param_bytes; /* 3420:5080 */
-extern unsigned saved_reg_bytes; /* 3420:5082 */
-extern struct Stmt *stmt_head; /* 3420:5084 */
-extern struct Stmt *stmt_tail; /* 3420:5088 */
-extern unsigned char prologue_kind; /* 3420:508f */
-extern char *param_name; /* 3420:5090 */
-extern unsigned decl_call_conv; /* 3420:50ae */
+extern unsigned reg_save_size; /* 3420:5082 */
+extern struct Stmt *fn_stmt_list; /* 3420:5084 */
+extern struct Stmt *fn_stmt_last; /* 3420:5088 */
+extern unsigned char prologue_style; /* 3420:508f */
+extern char *cur_param_ident; /* 3420:5090 */
+extern unsigned decl_cc; /* 3420:50ae */
 extern unsigned decl_modifier5; /* 3420:50b0 */
-extern char *decl_name; /* 3420:50b2 */
-extern unsigned decl_line; /* 3420:50ba */
-extern unsigned decl_storage_class; /* 3420:50bc */
+extern char *dcl_name; /* 3420:50b2 */
+extern unsigned decl_ln; /* 3420:50ba */
+extern unsigned dcl_scs; /* 3420:50bc */
 extern unsigned decl_file; /* 3420:50be */
 extern unsigned token_file; /* 3420:50c2 */
 extern unsigned token_line; /* 3420:50c4 */
 extern char *declarator_name; /* 3420:50d2 */
 extern unsigned declarator_line; /* 3420:50d6 */
 extern unsigned declarator_file; /* 3420:50d8 */
-extern unsigned char warning_flags[34]; /* 3420:50da */
+extern unsigned char warning_switches[34]; /* 3420:50da */
 extern char work_buf[4096]; /* 3420:50fe */
 extern char ident_buf[258]; /* 3420:72fe */
 extern struct Type *type_free; /* 3420:7400 */
 extern struct Type *type_int; /* 3420:7404 */
 extern struct Type *type_char; /* 3420:7408 */
-extern struct Type *type_int_func; /* 3420:740c */
-extern struct StmtSwitch *cur_switch; /* 3420:7438 */
-extern char token_pushed_back; /* 3420:743d */
-extern unsigned char line_mode; /* 3420:743e */
-extern char *pending_string; /* 3420:7444 */
-extern struct Declarator *declarator_free; /* 3420:7448 */
-extern struct OmfSource *omf_sources; /* 3420:747e */
-extern unsigned static_label_count; /* 3420:7482 */
-extern unsigned init_bits_pending; /* 3420:7484 */
+extern struct Type *ty_int_func; /* 3420:740c */
+extern struct StmtSwitch *active_switch; /* 3420:7438 */
+extern char token_ungot; /* 3420:743d */
+extern unsigned char line_mode_on; /* 3420:743e */
+extern char *queued_string; /* 3420:7444 */
+extern struct Declarator *dcl_freelist; /* 3420:7448 */
+extern struct OmfSource *omf_src_list; /* 3420:747e */
+extern unsigned static_count; /* 3420:7482 */
+extern unsigned init_bf_count; /* 3420:7484 */
 extern unsigned init_bits_value; /* 3420:7486 */
-extern unsigned init_offset; /* 3420:7488 */
+extern unsigned init_data_where; /* 3420:7488 */
 extern unsigned char flags8087_defined; /* 3420:748c */
-extern unsigned char need_dgroup_ref; /* 3420:748d */
-extern unsigned flags8087_offset; /* 3420:748e */
+extern unsigned char need_dgroup_reference; /* 3420:748d */
+extern unsigned cur_flags8087_offset; /* 3420:748e */
 extern struct CodeItem *code_head; /* 3420:7490 */
-extern struct CodeItem *code_tail; /* 3420:7494 */
+extern struct CodeItem *codeq_end; /* 3420:7494 */
 extern struct CodeItem *code_free; /* 3420:7498 */
 extern char near *code_ptr; /* 3420:749c */
-extern unsigned code_pending; /* 3420:749e */
+extern unsigned codequeued; /* 3420:749e */
 extern unsigned char float_used; /* 3420:74a0 */
-extern unsigned char model_far_code; /* 3420:74a1 */
-extern unsigned char model_far_data; /* 3420:74a2 */
-extern unsigned src_file_index; /* 3420:74a6 */
-extern unsigned omf_source_count; /* 3420:74a8 */
-extern unsigned omf_next_type_index; /* 3420:74aa */
-extern unsigned char saveregs_pending; /* 3420:74ac */
-extern unsigned char ident_is_disabled_macro; /* 3420:74ae */
+extern unsigned char large_code; /* 3420:74a1 */
+extern unsigned char is_far_data; /* 3420:74a2 */
+extern unsigned src_fileno; /* 3420:74a6 */
+extern unsigned omf_srccnt; /* 3420:74a8 */
+extern unsigned omf_type_no; /* 3420:74aa */
+extern unsigned char saveregs_on; /* 3420:74ac */
+extern unsigned char ident_is_blue; /* 3420:74ae */
 extern struct Source *cur_source; /* 3420:74b0 */
 extern long mem_at_start; /* 3420:74b8 */
 extern unsigned arg_number; /* 3420:752e */

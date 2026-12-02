@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/EXPAND.OBJ",
 "base": "2493:0006",
+"dgroup": "3420",
 "codeseg": "EXPAND_TEXT",
 "database": "2E58",
 "fixups": [
@@ -148,7 +149,7 @@
 "pos": 376,
 "loc": 1,
 "self": false,
-"target": "TOKBUF_PTR",
+"target": "SEG:_BSS",
 "disp": 0,
 "exe": "1c50",
 "obj": "0000",
@@ -218,7 +219,7 @@
 "pos": 103,
 "loc": 1,
 "self": false,
-"target": "TOKBUF_PTR",
+"target": "SEG:_BSS",
 "disp": 0,
 "exe": "1c50",
 "obj": "0000",
@@ -238,7 +239,7 @@
 "pos": 65,
 "loc": 1,
 "self": false,
-"target": "LINE_MODE",
+"target": "LINE_MODE_ON",
 "disp": 0,
 "exe": "3e74",
 "obj": "0000",
@@ -258,10 +259,10 @@
 "pos": 9,
 "loc": 1,
 "self": false,
-"target": "CUR_IDENT",
+"target": "SEG:_BSS",
 "disp": 0,
 "exe": "1e50",
-"obj": "0000",
+"obj": "0200",
 "addr": "2493:000f"
 }
 ]

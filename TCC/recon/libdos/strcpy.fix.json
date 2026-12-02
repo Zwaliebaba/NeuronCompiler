@@ -1,0 +1,59 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/STRCPY.OBJ",
+"base": "33D0:0004",
+"dgroup": "3420",
+"codeseg": "STRCPY_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 111,
+"loc": 3,
+"self": false,
+"target": "SETMEM",
+"disp": 0,
+"exe": "0e00b923",
+"obj": "00000000",
+"addr": "33d0:0073"
+},
+{
+"pos": 84,
+"loc": 3,
+"self": false,
+"target": "MOVMEM",
+"disp": 0,
+"exe": "0f008a23",
+"obj": "00000000",
+"addr": "33d0:0058"
+},
+{
+"pos": 58,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33d0:003e"
+},
+{
+"pos": 29,
+"loc": 3,
+"self": false,
+"target": "MOVMEM",
+"disp": 0,
+"exe": "0f008a23",
+"obj": "00000000",
+"addr": "33d0:0021"
+},
+{
+"pos": 22,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33d0:001a"
+}
+]
+}

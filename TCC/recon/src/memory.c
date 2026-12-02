@@ -5,6 +5,12 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4FB6-4FC3, laid out by TCC in identifier-hash order */
+ArenaChunk *arena_head;                  /* 4FB6 */
+ArenaChunk *arena_cur;                   /* 4FBA */
+unsigned arena_left;                     /* 4FBE */
+char huge *heap_mark_saved;              /* 4FC0 */
+
 #define MK_FP(seg, ofs) ((void far *)(((unsigned long)(seg) << 16) | (unsigned)(ofs)))   /* as in dos.h */
 #define FP_SEG(fp)      ((unsigned)((unsigned long)(void far *)(fp) >> 16))
 
@@ -91,7 +97,7 @@ void heap_reset_to_mark(void)
     _brklvl = heap_mark_saved;
     freelist_rover = &freelist_base;
     freelist_base.next = &freelist_base;
-    arena_chunk = 0;
+    arena_head = 0;
     arena_cur = 0;
     arena_left = 0;
 }
@@ -106,14 +112,14 @@ void arena_release_all(void)
     if (avail < mem_low_water)
         mem_low_water = avail;
     if (arena_cur == 0)
-        arena_cur = arena_chunk;
+        arena_cur = arena_head;
     else
-        for (c = arena_chunk; c != 0; c = next) {
+        for (c = arena_head; c != 0; c = next) {
             next = c->next;
             c->next = arena_cur;
             arena_cur = c;
         }
-    arena_chunk = 0;
+    arena_head = 0;
     arena_left = 0;
 }
 
@@ -130,11 +136,11 @@ void *arena_alloc(int size)
             arena_cur = c->next;
         } else
             c = xalloc(0x400);
-        c->next = arena_chunk;
-        arena_chunk = c;
+        c->next = arena_head;
+        arena_head = c;
         arena_left = 0x3fc;
     }
-    p = &arena_chunk->data[0x3fc - arena_left];
+    p = &arena_head->data[0x3fc - arena_left];
     arena_left -= size;
     return p;
 }

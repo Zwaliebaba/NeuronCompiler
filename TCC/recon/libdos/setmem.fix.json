@@ -1,0 +1,8 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/SETMEM.OBJ",
+"base": "33B9:000E",
+"dgroup": "3420",
+"codeseg": "SETMEM_TEXT",
+"database": null,
+"fixups": []
+}

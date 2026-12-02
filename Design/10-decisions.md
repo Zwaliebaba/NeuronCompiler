@@ -31,4 +31,17 @@ The previous design (an SSA optimizer and direct COFF emission, decisions D-01 t
 
 ## Decided
 
-None yet beyond the baseline.
+### Q-11 — Host build of the reconstructed compiler (2026-12-02)
+
+The owner's request to clean up `NCC/` and build `NCC/NCC.slnx` establishes a
+transitional host build of the reconstructed compiler. Use the host C library
+through its headers; do not retain reconstructed library declarations or DOS
+runtime implementations in the compiler. Put host-specific file, process and
+signal operations in `os.c`. Replace host-side 16-bit assembly and structure
+offset assumptions with C operations and native structure sizes.
+
+This makes the existing compiler buildable for development; it does not change
+its generated instruction set or implement the Windows ARM64 back end. The
+reconstruction remains separate from the reference tree in `TCC/`.
+
+Affected documents: 07 §6 and 08 §2.

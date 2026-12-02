@@ -5,6 +5,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4CFC-4EFF, laid out by TCC in identifier-hash order */
+char *asm_text_p;                        /* 4CFC */
+char asm_text_buf[480];                  /* 4D00 */
+char unused_4ee0_x[32];                  /* 4EE0: unreferenced */
+
 /* asm_next_token's token classes; the others are Token values */
 #define AT_INSN   0x5e            /* instruction */
 #define AT_REP    0x5f            /* rep prefixes */
@@ -189,12 +194,12 @@ void asm_statement(void)
         if (opt_object_name != 0 && *opt_object_name == ' ')
             opt_object_name = out_file_name;
         warning(0xbb);
-        longjmp(top_level_jmpbuf, 2);
+        longjmp(toplevel_jmpbuf, 2);
     }
     asm_seen = 1;
     flag = 1;
-    asm_text_ptr = asm_text_buf;
-    line_mode = 1;
+    asm_text_p = asm_text_buf;
+    line_mode_on = 1;
     switch (parse_asm_prefixes()) {
     case 2:
         parse_asm_instruction();
@@ -210,7 +215,7 @@ void asm_statement(void)
     read_asm_statement(0);
     stmt_asm_text(asm_text_buf, flag, token_file, token_line);
     tokbuf_ptr = (char near *)work_buf;
-    line_mode = 0;
+    line_mode_on = 0;
 }
 
 /* A jump: a C label as its target becomes @<label number>. */
@@ -259,10 +264,10 @@ static void near parse_asm_operand(void)
         case AT_END:
             return;
         case AT_REG:
-            if (stricmp(work_buf, "si") == 0 && regvar_level < 1)
-                regvar_level = 1;
+            if (stricmp(work_buf, "si") == 0 && regvar_count < 1)
+                regvar_count = 1;
             if (stricmp(work_buf, "di") == 0)
-                regvar_level = 2;
+                regvar_count = 2;
             break;
         case TOK_IDENT:
             asm_operand_symbol();
@@ -342,8 +347,8 @@ static void near asm_operand_symbol(void)
     switch ((char)sym->sclass) {
     case 1:
     case 3:
-        if (sym->type->kind != TK_KIND_11 && data_group_name != 0) {
-            strcpy(work_buf, data_group_name);
+        if (sym->type->kind != TK_KIND_11 && data_grp != 0) {
+            strcpy(work_buf, data_grp);
             strcat(work_buf, ":");
         }
     case 2:
@@ -456,8 +461,8 @@ static void near asm_copy_token(void)
 
 static void near read_asm_statement(char c)
 {
-    if (asm_text_ptr < asm_text_buf + sizeof(asm_text_buf))
-        *asm_text_ptr++ = c;
+    if (asm_text_p < asm_text_buf + sizeof(asm_text_buf))
+        *asm_text_p++ = c;
     else if (c == 0)
         error(0x70);                    /* Assembler statement too long */
 }

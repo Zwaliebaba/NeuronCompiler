@@ -1,0 +1,8 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/LONGJMP.OBJ",
+"base": "3380:000E",
+"dgroup": "3420",
+"codeseg": "LONGJMP_TEXT",
+"database": null,
+"fixups": []
+}

@@ -1,0 +1,69 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/LDARITH.OBJ",
+"base": "3258:000D",
+"dgroup": "3420",
+"codeseg": "LDARITH_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 106,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:0077"
+},
+{
+"pos": 117,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:0082"
+},
+{
+"pos": 614,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:0273"
+},
+{
+"pos": 625,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:027e"
+},
+{
+"pos": 1103,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:045c"
+},
+{
+"pos": 1114,
+"loc": 3,
+"self": false,
+"target": "SEG:LDARITH_TEXT",
+"disp": 0,
+"exe": "0d005822",
+"obj": "00000000",
+"addr": "3258:0467"
+}
+]
+}

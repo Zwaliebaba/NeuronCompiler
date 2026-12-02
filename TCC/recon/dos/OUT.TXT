@@ -1,10 +1,289 @@
-==== TREE
+==== ASMOUT
 Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
-tree.c:
+asmout.c:
+Warning asmout.c 308: Parameter 'src_name' is never used in function asm_begin_file
+Warning asmout.c 588: Parameter 'align' is never used in function asm_slot19_align
 
-	Available memory 351510
+	Available memory 316032
+==== ASMSTMT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+asmstmt.c:
+
+	Available memory 331506
+==== BRANCH
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+branch.c:
+
+	Available memory 342600
+==== CALL
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+call.c:
+
+	Available memory 347556
+==== CHECK
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+check.c:
+
+	Available memory 295476
+==== CODEQ
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+codeq.c:
+
+	Available memory 346666
+==== COMPILE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+compile.c:
+
+	Available memory 352052
+==== DECL
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+decl.c:
+
+	Available memory 332242
+==== DECLARTR
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+declartr.c:
+Warning declartr.c 375: 'kw' is assigned a value which is never used in function build_declarator_type
+
+	Available memory 343374
+==== EXPAND
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+expand.c:
+
+	Available memory 352600
+==== EXPR
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+expr.c:
+
+	Available memory 328954
+==== FOLD
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+fold.c:
+
+	Available memory 325858
+==== FRAME
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+frame.c:
+
+	Available memory 341698
 ==== FTIME
 Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
 ftime.c:
 
-	Available memory 360958
+	Available memory 361098
+==== GENEXPR
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+genexpr.c:
+
+	Available memory 209484
+==== GENSTMT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+genstmt.c:
+Warning genstmt.c 434: Parameter 'reach' is never used in function stmt_switch_end
+
+	Available memory 343580
+==== GLOBALS
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+globals.c:
+
+	Available memory 348288
+==== GLOBALS2
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+globals2.c:
+
+	Available memory 362348
+==== IDENT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+ident.c:
+
+	Available memory 357360
+==== INITZR
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+initzr.c:
+
+	Available memory 333618
+==== INSN
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+insn.c:
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   INSN.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  286k
+
+
+	Available memory 320142
+==== INTRIN
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+intrin.c:
+
+	Available memory 340030
+==== JUMPOPT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+jumpopt.c:
+
+	Available memory 333238
+==== KINDTAB
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+kindtab.c:
+
+	Available memory 361314
+==== LABELS
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+labels.c:
+
+	Available memory 358980
+==== LEX
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+lex.c:
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   LEX.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  260k
+
+
+	Available memory 332680
+==== LOWER
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+lower.c:
+
+	Available memory 331214
+==== MACRO
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+macro.c:
+
+	Available memory 357550
+==== MAIN
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+main.c:
+
+	Available memory 333894
+==== MEMORY
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+memory.c:
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   MEMORY.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  310k
+
+
+	Available memory 352998
+==== MESSAGE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+message.c:
+
+	Available memory 356134
+==== OBJOUT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+objout.c:
+Warning objout.c 265: Parameter 'text' is never used in function obj_slot05_inline_text
+Warning objout.c 365: Parameter 'b' is never used in function obj_slot14_loop
+Warning objout.c 365: Parameter 'a' is never used in function obj_slot14_loop
+
+	Available memory 305612
+==== OMF
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+omf.c:
+
+	Available memory 310742
+==== OPERAND
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+operand.c:
+
+	Available memory 324236
+==== OPTIONS
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+options.c:
+
+	Available memory 333378
+==== OUTFILE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+outfile.c:
+
+	Available memory 359190
+==== PP
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+pp.c:
+Warning pp.c 488: Parameter 'c' is never used in function pp_line
+
+	Available memory 338514
+==== PPINPUT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+ppinput.c:
+Warning ppinput.c 9: Parameter 'c' is never used in function ppinput_nop
+
+	Available memory 355682
+==== PREDEF
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+predef.c:
+
+	Available memory 340584
+==== REGALLOC
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+regalloc.c:
+
+	Available memory 351560
+==== SOURCE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+source.c:
+
+	Available memory 343514
+==== STATINIT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+statinit.c:
+
+	Available memory 351828
+==== STMT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+stmt.c:
+
+	Available memory 313926
+==== STRLIT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+strlit.c:
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   STRLIT.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  320k
+
+
+	Available memory 353286
+==== STRUCTGN
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+structgn.c:
+
+	Available memory 349330
+==== SYMBOL
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+symbol.c:
+
+	Available memory 346370
+==== TAGS
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+tags.c:
+
+	Available memory 349484
+==== TREE
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+tree.c:
+
+	Available memory 350614
+==== TYPES
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+types.c:
+Turbo Assembler  Version 1.01  Copyright (c) 1988, 1989 Borland International
+
+Assembling file:   TYPES.ASM
+Error messages:    None
+Warning messages:  None
+Remaining memory:  306k
+
+
+	Available memory 347624

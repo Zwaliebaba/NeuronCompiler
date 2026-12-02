@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/CHMOD.OBJ",
+"base": "3360:000A",
+"dgroup": "3420",
+"codeseg": "CHMOD_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 21,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "3360:001f"
+}
+]
+}

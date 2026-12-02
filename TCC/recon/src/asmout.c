@@ -6,6 +6,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F00-4F09, laid out by TCC in identifier-hash order */
+unsigned asm_open_segment;               /* 4F00 */
+struct OmfSource *asm_code_offs;         /* 4F02 */
+char unused_4f06_x[4];                   /* 4F06: unreferenced */
+
 static void near asm_putc(char c);
 static void near asm_put_int(int v);
 static void near asm_put_signed_offset(int v);
@@ -114,8 +119,8 @@ char near *asm_jcc_text[16] = {
 
 AsmSegGroup asm_seg_groups[5] = {
     { 0, 0, 0 },
-    { &code_group_name, 1, &code_seg_name },
-    { &data_group_name, 2, &data_seg_name },
+    { &code_grp, 1, &code_seg_name },
+    { &data_grp, 2, &data_seg_name },
     { 0, 0, 0 },
     { &bss_group_name, 0, &bss_seg_name },
 };
@@ -142,9 +147,9 @@ void asm_emit_code_item(CodeItem *item)
             break;
         case 0x0c:
             os = omf_find_source(item->u.pos.file);
-            if (opt_debug_info && asm_code_offset != os) {
+            if (opt_debug_info && asm_code_offs != os) {
                 omf_write_file_info(os);
-                asm_code_offset = os;
+                asm_code_offs = os;
             }
             if (!opt_line_numbers && !opt_debug_info)
                 asm_putc(';');
@@ -178,11 +183,11 @@ void asm_emit_code_item(CodeItem *item)
     case 3:
     case 5:
         asm_write_text(asm_jcc_text[((item->sub - 0x70) & ~1) + !(item->sub & 1)]);
-        asm_write_int(label_counter);
+        asm_write_int(lbl_number);
         asm_write_text("\n\tjmp\t@");
         asm_write_int(item->u.label->id);
         asm_write_text("\n@");
-        asm_write_int(label_counter++);
+        asm_write_int(lbl_number++);
         asm_write_text(":\n");
         break;
     case 4:
@@ -254,7 +259,7 @@ void asm_begin_file(char *src_name)
     asm_write_text("\"\n");
     asm_open_segment = 0;
     asm_begin_segment();
-    if (separate_bss)
+    if (bss_split)
         asm_seg_groups[SEG_BSS].segdef = 3;
     else {
         bss_group_name = 0;
@@ -285,12 +290,12 @@ void asm_begin_file(char *src_name)
         asm_write_text("\n");
     }
     asm_write_text("\tassume\tcs:");
-    asm_write_text(code_group_name != 0 ? code_group_name : code_seg_name);
+    asm_write_text(code_grp != 0 ? code_grp : code_seg_name);
     asm_write_text(",ds:");
-    asm_write_text(data_group_name != 0 ? data_group_name : data_seg_name);
-    if (!model_far_data) {
+    asm_write_text(data_grp != 0 ? data_grp : data_seg_name);
+    if (!is_far_data) {
         asm_write_text(",ss:");
-        asm_write_text(data_group_name != 0 ? data_group_name : data_seg_name);
+        asm_write_text(data_grp != 0 ? data_grp : data_seg_name);
     }
     asm_write_text("\n");
     asm_begin_data_segment();
@@ -299,7 +304,7 @@ void asm_begin_file(char *src_name)
     asm_begin_bss_segment();
     asm_write_text("b@\tlabel\tbyte\n");
     asm_write_text("b@w\tlabel\tword\n");
-    asm_code_offset = 0;
+    asm_code_offs = 0;
 }
 
 void asm_begin_data_segment(void)
@@ -326,7 +331,7 @@ void asm_select_segment3(void)
 
 void asm_begin_bss_segment(void)
 {
-    if (separate_bss == 0)
+    if (bss_split == 0)
         asm_begin_data_segment();
     else {
         cur_segment = SEG_BSS;
@@ -456,7 +461,7 @@ void asm_end_module(void)
     asm_write_text("s@\tlabel\tbyte\n");
     omf_dump_blocks_as_db();
     asm_close_segment();
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next)
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next)
         if (sym->sclass == 2 && sym->segkind != SEG_CODE && sym->uses != 0) {
             asm_write_text("\textrn\t");
             asm_put_symbol_name(sym);
@@ -465,9 +470,9 @@ void asm_end_module(void)
             asm_write_text("\n");
         }
     asm_begin_segment();
-    if (need_dgroup_ref)
+    if (need_dgroup_reference)
         asm_puts("\textrn\tDGROUP@:word\n");
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next)
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next)
         if (sym->segkind == SEG_CODE && sym->sclass == 2 && sym->uses != 0) {
             asm_puts("\textrn\t");
             asm_put_symbol_name(sym);
@@ -478,7 +483,7 @@ void asm_end_module(void)
     asm_close_segment();
     if (float_used)
         asm_write_text("\textrn\t__turboFloat:word\n");
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next) {
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next) {
         if (sym->sclass == 1) {
             asm_write_text("\tpublic\t");
             asm_put_symbol_name(sym);
@@ -523,7 +528,7 @@ static void near asm_write_header_record(void)
     asm_put_hex_byte((char)opt_underscores << 3 | opt_model);
     asm_puts("\n");
     omf_write_global_debug();
-    for (sym = file_scope.symbols; sym != 0; sym = sym->next)
+    for (sym = global_scope.symbols; sym != 0; sym = sym->next)
         if (sym->sclass == 3 && sym->type->kind == TK_KIND_11) {
             flags = 0;
             if (sym->flags & 0x40)
@@ -545,9 +550,9 @@ void asm_emit_byte(char c)
     asm_put_int(c & 0xff);
     asm_putc('\n');
     if (cur_segment != SEG_CODE) {
-        if (seg_size[cur_segment] == 0xffff)
+        if (segment_lens[cur_segment] == 0xffff)
             fatal(0x1f);
-        seg_size[cur_segment]++;
+        segment_lens[cur_segment]++;
     } else
         pending_code_size++;
 }
@@ -558,7 +563,7 @@ void asm_slot10_emit_word(int w)
     asm_put_int(w);
     asm_putc('\n');
     pending_code_size += 2;
-    seg_size[cur_segment] += 2;
+    segment_lens[cur_segment] += 2;
 }
 
 void asm_slot01_define_symbol(unsigned n)
@@ -570,15 +575,15 @@ void asm_slot01_define_symbol(unsigned n)
         asm_write_text("\tdb\t");
         asm_write_uint_rec(n);
         asm_write_text(cur_segment == SEG_BSS ? " dup (?)\n" : " dup (0)\n");
-        seg_size[cur_segment] += n;
+        segment_lens[cur_segment] += n;
     }
 }
 
 void asm_slot19_align(int align)
 {
-    if (opt_word_align && (seg_size[cur_segment] & 1)) {
+    if (opt_word_align && (segment_lens[cur_segment] & 1)) {
         asm_write_text("\tdb\t1 dup (?)\n");
-        seg_size[cur_segment]++;
+        segment_lens[cur_segment]++;
     }
 }
 
@@ -593,7 +598,7 @@ void asm_emit_label(Symbol *sym)
             asm_write_text("\n");
         }
     } else
-        sym->offset = seg_size[cur_segment];
+        sym->offset = segment_lens[cur_segment];
 }
 
 void asm_begin_proc(Symbol *sym)
@@ -601,12 +606,12 @@ void asm_begin_proc(Symbol *sym)
     code_flush_bytes();
     code_flush_all();
     asm_put_symbol_name(sym);
-    if (func_type_flags & 8)
+    if (func_flags & 8)
         asm_puts("\tproc\tfar\n");
     else
         asm_puts("\tproc\tnear\n");
     if (opt_debug_info)
-        code_marker_d(&func_scope);
+        code_marker_d(&outer_func_scope);
 }
 
 /* Backend slot 0: ends the function. */
@@ -657,8 +662,8 @@ void asm_emit_switch_jump(Label *label)
 void asm_slot02_emit_code(Label *label)
 {
     asm_puts("\tdw\t");
-    if (code_group_name != 0) {
-        asm_puts(code_group_name);
+    if (code_grp != 0) {
+        asm_puts(code_grp);
         asm_putc(':');
     }
     asm_putc('@');
@@ -670,8 +675,8 @@ void asm_slot02_emit_code(Label *label)
 void asm_emit_switch_lookup(Label *label)
 {
     asm_puts("\tmov\tbx,offset ");
-    if (code_group_name != 0)
-        asm_puts(code_group_name);
+    if (code_grp != 0)
+        asm_puts(code_grp);
     asm_putc('@');
     asm_put_int(label->id);
     asm_putc('\n');
@@ -696,12 +701,12 @@ void asm_emit_load_ds(int reg)
 {
     if (opt_model == 0) {
         asm_puts("\tmov\tds,cs:DGROUP@\n");
-        need_dgroup_ref = 1;
+        need_dgroup_reference = 1;
     } else {
         asm_puts("\tmov\t");
         asm_puts(reg_desc[reg].name);
         asm_puts(",");
-        asm_puts(data_group_name != 0 ? data_group_name : data_seg_name);
+        asm_puts(data_grp != 0 ? data_grp : data_seg_name);
         asm_puts("\n\tmov\tds,");
         asm_puts(reg_desc[reg].name);
         asm_puts("\n");
@@ -713,8 +718,8 @@ void asm_emit_mov_reg_offset(int reg, Label *label)
     asm_puts("\tmov\t");
     asm_puts(reg_desc[reg].name);
     asm_puts(",offset ");
-    if (code_group_name != 0) {
-        asm_puts(code_group_name);
+    if (code_grp != 0) {
+        asm_puts(code_grp);
         asm_putc(':');
     }
     asm_putc('@');
@@ -767,7 +772,7 @@ done:
     asm_open_segment = saved;
 }
 
-/* Backend slot 17: one instruction, with its operands in insn_dst and insn_src. */
+/* Backend slot 17: one instruction, with its operands in insn_dst and insn_source. */
 void asm_emit_insn(int insn, int form)
 {
     Symbol *sym;
@@ -804,7 +809,7 @@ void asm_emit_insn(int insn, int form)
         asm_slot10_emit_word(v);
         pending_code_size += 3;
         return;
-    } else if (insn == I_RET_3D && !(func_type_flags & 8)) {
+    } else if (insn == I_RET_3D && !(func_flags & 8)) {
         asm_puts("db\t0cbh\n");
         pending_code_size++;
     }
@@ -813,8 +818,8 @@ void asm_emit_insn(int insn, int form)
     switch (insn) {
     case I_RET:
     case I_RET_3D:
-        if (insn_src.kind != 0)
-            asm_put_int(insn_src.value);
+        if (insn_source.kind != 0)
+            asm_put_int(insn_source.value);
         goto newline;
     case I_DD:
     case I_DW:
@@ -823,7 +828,7 @@ void asm_emit_insn(int insn, int form)
         asm_write_operand(&insn_dst, 0);
         v = insn == I_DD ? 4 : 2;
         pending_code_size += v;
-        seg_size[cur_segment] += v;
+        segment_lens[cur_segment] += v;
         goto newline;
     case I_FLD_0A:
     case I_FFREE:
@@ -844,7 +849,7 @@ void asm_emit_insn(int insn, int form)
             break;
         goto put_d;
     case I_ENTER:
-        asm_put_int(insn_src.value);
+        asm_put_int(insn_source.value);
         asm_puts(",0\n");
         pending_code_size += 4;
         return;
@@ -856,11 +861,11 @@ void asm_emit_insn(int insn, int form)
             asm_puts("ax,ax,");
     }
     asm_write_operand(&insn_dst, form);
-    if (insn_src.kind != 0) {
+    if (insn_source.kind != 0) {
         asm_putc(',');
         if (insn == I_LES)
             asm_putc('d');
-        asm_write_operand(&insn_src, form);
+        asm_write_operand(&insn_source, form);
     }
     switch (insn) {
     case I_CALL:
@@ -899,7 +904,7 @@ void asm_emit_insn(int insn, int form)
     case I_LEA:
     case I_LES:
     case I_CALL_44:
-        if (insn_src.kind == 4 && insn_dst.kind == 1 && (insn_dst.reg == R_AX || insn_dst.reg == R_AL))
+        if (insn_source.kind == 4 && insn_dst.kind == 1 && (insn_dst.reg == R_AX || insn_dst.reg == R_AL))
             pending_code_size++;
         else
             pending_code_size += 2;
@@ -1094,14 +1099,14 @@ static void near asm_put_segment_override(Symbol *sym)
             return;
         if (sym->segkind == SEG_BSS && bss_group_name != 0)
             asm_puts(bss_group_name);
-        else if ((sym->segkind == SEG_DATA || sym->segkind == SEG_STRING) && data_group_name != 0)
-            asm_puts(data_group_name);
+        else if ((sym->segkind == SEG_DATA || sym->segkind == SEG_STRING) && data_grp != 0)
+            asm_puts(data_grp);
         else
             return;
     } else {
-        if (code_group_name == 0)
+        if (code_grp == 0)
             return;
-        asm_puts(code_group_name);
+        asm_puts(code_grp);
     }
     asm_putc(':');
 }

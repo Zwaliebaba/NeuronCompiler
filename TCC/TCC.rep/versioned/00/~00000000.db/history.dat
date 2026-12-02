@@ -23,3 +23,7 @@
 23;zwali;1796194284018;Corrections from matched modules insn, genexpr, lex: regtrack[26] at 0020, RegTrack outer/inner, expr_table, conv_table, lex tables, month_names, char_class[3][256], lex_source_5038 (not warning_enabled), prototypes\n💜🐉✨ (ReVa)
 24;zwali;1796194699632;Corrections from matched modules omf and asmout: omf_seg_groups[5] at 1BFE, reg_debug_code, fixup_locat, Symbol sclass/segkind signed, OmfSource/OmfLine, asm_seg_groups[5] at 0CDC, asm tables, asm_slot00/09 functions, prototypes\n💜🐉✨ (ReVa)
 25;zwali;1796194966227;All 46 TCC modules matched: corrections from check and operand (op tables, kind_size_class, reg_desc[36], reg_need_table[63][14], long_helpers, float_ops, Reg F5-F7, gen_float_binop, declare_runtime_helper returns Symbol*)\n💜🐉✨ (ReVa)
+26;zwali;1796235456849;Rename regtrack_find_zero, gen_into_es, promote_args (sources renamed to match)\n💜🐉✨ (ReVa)
+27;zwali;1796236308086;Run-time library corrections from the matching rebuild: helper names without F_, INT18_DISPATCH, CopyIt, __utoa10_far/__ultoa10_far, errno, ld pow10 tables, getenv/searchpath buffers, _ctype\n💜🐉✨ (ReVa)
+28;zwali;1796241007361;BSS global names from the byte-identical relink (84 renames, 16 unused-gap labels, STACK_LIMIT)\n💜🐉✨ (ReVa)
+29;zwali;1796241114518;Runtime prototypes from the matched library sources (ld math, __dos_exec, longjmp, setmem, __ld_scan)\s remove false PSP->DGROUP refs in _c0_startup\n💜🐉✨ (ReVa)

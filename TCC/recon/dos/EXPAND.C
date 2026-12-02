@@ -3,9 +3,13 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:501C-5021, laid out by TCC in identifier-hash order */
+char near *tokbuf_ptr;                   /* 501C */
+struct Ident *current_ident;             /* 501E */
+
 static void near macro_arg_count_error(char *name);
 
-/* Expands the macro bound to cur_ident: for a function-like macro, reads the argument list and pushes the
+/* Expands the macro bound to current_ident: for a function-like macro, reads the argument list and pushes the
  * body as an input source with the arguments. Returns 0 if a function-like macro name is not followed by '('. */
 int expand_macro_call(void)
 {
@@ -18,7 +22,7 @@ int expand_macro_call(void)
     char *p;
     register int n;
 
-    m = (Macro *)cur_ident->binding;
+    m = (Macro *)current_ident->binding;
     if (m->nparams == -1) {
         push_macro_text_source(m, 0, &m->body);
         return 1;
@@ -27,7 +31,7 @@ int expand_macro_call(void)
     tail = 0;
     do {
         c = pp_skip_space_getc(' ');
-        if (line_mode)
+        if (line_mode_on)
             break;
     } while (c == '\r');
     if (c != '(') {

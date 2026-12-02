@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/PPINPUT.OBJ",
 "base": "25AD:000B",
+"dgroup": "3420",
 "codeseg": "PPINPUT_TEXT",
 "database": null,
 "fixups": [
@@ -198,7 +199,7 @@
 "pos": 334,
 "loc": 1,
 "self": false,
-"target": "SRC_LINE",
+"target": "SOURCE_LINE",
 "disp": 0,
 "exe": "a474",
 "obj": "0000",

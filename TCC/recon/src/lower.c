@@ -3,6 +3,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5012-501B, laid out by TCC in identifier-hash order */
+struct Symbol *stklen_sym;               /* 5012 */
+unsigned param_offset;                   /* 5016 */
+char unused_5018_x[4];                   /* 5018: unreferenced */
+
 int cdecl __abs__(int x);               /* stdlib.h: abs is the in-line function */
 #define abs(x) __abs__(x)
 #define min(a, b) (((a) < (b)) ? (a) : (b))
@@ -194,7 +199,7 @@ void lower_tree(Node **pn)
         return;
     case OP_VARARGS:
         n->op = 8;
-        n->u.s.val += param_bytes + param_offset_base;
+        n->u.s.val += param_bytes + param_offset;
         return;
     case OP_AUTO:
         sym = n->u.s.sym;

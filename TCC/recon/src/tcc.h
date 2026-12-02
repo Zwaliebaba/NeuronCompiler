@@ -74,7 +74,7 @@ typedef struct Label {            /* 22 bytes: a Node with op OP_LABEL, in the s
     void *next;
     void *user_next;              /* ring of jumps that target this label */
     void *user_prev;
-    int id;                       /* label number (label_counter) */
+    int id;                       /* label number (lbl_number) */
     unsigned refs;
 } Label;
 
@@ -101,8 +101,8 @@ typedef struct DataBlock {        /* 0x40c bytes: 1K of one segment's initialize
     char data[1024];
 } DataBlock;
 
-extern unsigned seg_size[5];      /* bytes emitted so far, per segment */
-extern DataBlock *seg_first_block[5];
+extern unsigned segment_lens[5];      /* bytes emitted so far, per segment */
+extern DataBlock *seg_first_blk[5];
 extern DataBlock *seg_cur_block[5];
 
 /* ---- back end: the -S (asm_backend) and -c (obj_backend) writers fill this table of far functions */
@@ -143,7 +143,7 @@ extern Backend backend;           /* the active writer, copied from asm_backend 
 
 extern unsigned char *src_ptr;    /* next character of the current source buffer */
 extern unsigned char *src_end;    /* end of the buffer; only the offsets are compared */
-extern unsigned src_line;
+extern unsigned source_line;
 
 int source_getc_slow(void);
 int scan_quoted_text(int quote, void (*emit)(char), int report);
@@ -154,7 +154,7 @@ int scan_quoted_text(int quote, void (*emit)(char), int report);
 
 /* ---- tree.c (segment 2746) */
 
-extern int label_counter;
+extern int lbl_number;
 extern char ld_one[];             /* long double 1.0 */
 
 Node *new_null_node(void);
@@ -176,7 +176,7 @@ Node *rewrite_float_postincdec(int op, Node *n);
 
 extern int out_handle;
 extern char near *out_ptr;
-extern char out_buf[OUT_BUF_SIZE];
+extern char outblock[OUT_BUF_SIZE];
 extern char *out_file_name;
 
 int out_create(char *path);
@@ -192,7 +192,7 @@ extern int error_count;
 extern int message_count;
 extern char *cur_file_name;
 extern char *cur_func_name;
-extern int cur_line;
+extern int cur_line_num;
 extern unsigned char max_errors;  /* -j */
 extern unsigned char max_warnings;/* -g */
 extern char near *msg_table[];
@@ -200,7 +200,7 @@ extern char fatal_str[];
 extern char in_function_fmt[];
 extern char warning_str[];
 extern char error_str[];
-extern jmp_buf top_level_jmpbuf;
+extern jmp_buf toplevel_jmpbuf;
 
 void cdecl fatal(int msgno, ...);
 void cdecl error(int msgno, ...);
@@ -216,26 +216,26 @@ int merge_string_literal(int start);
 
 /* ---- ident.c (segment 2652) */
 
-typedef struct Ident {            /* 11 + strlen(name) bytes, in the hash table ident_hash */
+typedef struct Ident {            /* 11 + strlen(name) bytes, in the hash table ident_tab */
     struct Ident *next;           /* hash chain */
     Symbol *binding;              /* innermost visible Symbol or Macro with this name */
     unsigned value;               /* keyword token or other value given to intern_name */
     char name;                    /* NUL-terminated, variable length */
 } Ident;
 
-extern Ident *ident_hash[1024];
+extern Ident *ident_tab[1024];
 
 Ident *intern_name(char *name, int value);
 
 /* ---- labels.c (segment 234d) */
 
 typedef struct GotoLabel {        /* 12 bytes */
-    struct GotoLabel *next;       /* list goto_labels */
+    struct GotoLabel *next;       /* list fn_lbls */
     Label *label;
     char *name;                   /* interned: compared as a pointer */
 } GotoLabel;
 
-extern GotoLabel *goto_labels;
+extern GotoLabel *fn_lbls;
 
 Label *find_goto_label(char *name);
 Label *define_label(char *name);
@@ -303,10 +303,10 @@ typedef struct TypeChunk {        /* 0x288 bytes */
     struct TypeChunk *prev;
 } TypeChunk;
 
-extern TypeChunk *type_chunks;
-extern TypeChunk *type_chunk_cur;
-extern unsigned char func_flag_748b;
-extern unsigned char flag_743c;
+extern TypeChunk *type_list;
+extern TypeChunk *curtypepool;
+extern unsigned char first_func_x748b;
+extern unsigned char firstpassflag;
 extern char opt_keywords;         /* -A and friends: first keyword group to intern */
 
 int setjmp(jmp_buf env);
@@ -353,9 +353,9 @@ typedef struct ArenaChunk {       /* 1K arena page */
 extern Block freelist_base;
 extern Block *freelist_rover;
 extern long mem_low_water;        /* smallest mem_available() seen, for 'Available memory' */
-extern ArenaChunk *arena_chunk;   /* pages in use, newest first */
+extern ArenaChunk *arena_head;   /* pages in use, newest first */
 extern ArenaChunk *arena_cur;     /* free pages */
-extern unsigned arena_left;       /* bytes left in arena_chunk */
+extern unsigned arena_left;       /* bytes left in arena_head */
 extern char huge *heap_mark_saved;
 
 /* ---- tags.c (segment 2369) */
@@ -391,7 +391,7 @@ typedef struct Tag {              /* 26 bytes: a struct/union/enum tag */
 } Tag;
 
 extern Scope *cur_scope;
-extern Scope file_scope;
+extern Scope global_scope;
 extern unsigned char opt_word_align;  /* -a */
 extern int type_size[];           /* indexed by TK_* */
 
@@ -461,7 +461,7 @@ typedef struct RegValue {         /* 20 bytes */
 } RegValue;
 
 extern RegDesc reg_desc[36];
-extern unsigned reg_lru_clock;
+extern unsigned lru_clock;
 extern RegValue *regvalue_free;
 extern RegValue *regvalue_list;
 
@@ -542,10 +542,10 @@ typedef struct AsmKeyword {       /* 4 bytes: the inline assembler's sorted keyw
 
 extern AsmKeyword asm_keywords[237];
 extern int asm_seen;              /* set by the first asm statement */
-extern char *asm_text_ptr;
+extern char *asm_text_p;
 extern char asm_text_buf[480];    /* text of the current asm statement */
-extern char regvar_level;         /* SI/DI used by inline asm: 1 = SI, 2 = SI and DI */
-extern unsigned char _ctype[];    /* Borland ctype table; _ctype[c + 1] */
+extern char regvar_count;         /* SI/DI used by inline asm: 1 = SI, 2 = SI and DI */
+extern unsigned char cdecl _ctype[];    /* Borland ctype table; _ctype[c + 1] */
 
 unsigned char next_token(void);
 void __itoa10_far(int value, char *buf);
@@ -557,19 +557,19 @@ void stmt_asm_text(char *text, int a2, unsigned char a3, int a4);
 
 /* ---- declartr.c (segment 2ab5) */
 
-typedef struct Declarator {       /* 14 bytes, chained inner to outer; recycled through declarator_free */
+typedef struct Declarator {       /* 14 bytes, chained inner to outer; recycled through dcl_freelist */
     unsigned char kind;           /* 7 pointer, 0x10 array, 0x11 function, 0 name/modifier only */
     char quals;                   /* pointer: const/volatile bits 0x40/0x80 */
     int dim;                      /* array dimension */
     int modifiers;                /* low byte: _cs/_ds/_es/_ss/near/far/huge; high byte: cdecl/pascal/interrupt */
-    Tag *params;                  /* function: prototype parameters (a Tag of Members), &empty_params for () */
+    Tag *params;                  /* function: prototype parameters (a Tag of Members), &empty_param_list for () */
     struct Declarator *next;      /* next (outer) declarator; free-list link */
 } Declarator;
 
 extern unsigned char cur_token;
 extern unsigned long token_value;
-extern Tag *decl_params;          /* identifier list of an old-style definition */
-extern Tag empty_params;          /* returned for an empty "()" */
+extern Tag *idlist;          /* identifier list of an old-style definition */
+extern Tag empty_param_list;          /* returned for an empty "()" */
 extern char stack_limit[];        /* recursion guard, compared with SP */
 
 void *declare_prototype_param(Tag *list, char *name, Type *type, int sclass, int kind);
@@ -589,7 +589,7 @@ void add_cmdline_define(char *name, char *value);
 /* ---- symbol.c (segment 1153) */
 
 extern int promoted_kind[];       /* TK_* after default argument promotion, 0 = unchanged */
-extern unsigned char intrinsic_count;  /* next Symbol.offset for sclass 13 (intrinsic) */
+extern unsigned char intrin_num;  /* next Symbol.offset for sclass 13 (intrinsic) */
 
 Symbol *lookup_symbol(char *name);
 Type *merge_incomplete_type(Type *t, Type *old);
@@ -613,14 +613,14 @@ int tree_has_side_effects(Node *n);
 
 /* ---- frame.c (segment 120d) */
 
-extern char func_type_flags;      /* low 3 bits: 1 pascal, 3 interrupt; 8 far; 0x18 prologue kind; 0x20 load DS */
+extern char func_flags;      /* low 3 bits: 1 pascal, 3 interrupt; 8 far; 0x18 prologue kind; 0x20 load DS */
 void gen_function_epilogue(struct StmtScope *scope, int file, int line);
 
 /* ---- pp.c (segment 24e5) */
 
 typedef struct PpDirective {      /* 6 bytes */
     char near *name;
-    char code;                    /* pp_directive_code value */
+    char code;                    /* directive_code value */
     char pad;
     void (near *handler)(int c);  /* called with the first character after the name */
 } PpDirective;
@@ -635,9 +635,9 @@ typedef struct SearchDir {        /* 10 bytes: one -I or -L directory */
     char *dir;                    /* ends in a backslash (dup_dir_with_slash) */
 } SearchDir;
 
-extern SearchDir *include_paths;
-extern SearchDir *library_paths;
-extern int have_source_files;     /* set when a compile, assemble or link step failed: exit status 1 */
+extern SearchDir *inc_paths;
+extern SearchDir *lib_paths;
+extern int any_failed;     /* set when a compile, assemble or link step failed: exit status 1 */
 extern int link_needed;           /* a .lib was named on the command line */
 extern struct CmdlineDefine *cmdline_tail;
 extern char compile_errors_fmt[]; /* "*** %d errors in Compile ***", in the message strings */
@@ -660,7 +660,7 @@ int invert_relop(int op);
 
 /* ---- stmt.c (segment 2c3f) */
 
-typedef struct LoopCtx {          /* 14 bytes, a local of parse_statement; loop_ctx_stack chains them */
+typedef struct LoopCtx {          /* 14 bytes, a local of parse_statement; cur_brk_info chains them */
     struct LoopCtx *prev;
     Label *break_label;
     Label *continue_label;        /* a switch outside any loop: 0 */
@@ -668,7 +668,7 @@ typedef struct LoopCtx {          /* 14 bytes, a local of parse_statement; loop_
 } LoopCtx;
 
 extern int loop_weight;
-extern LoopCtx *loop_ctx_stack;
+extern LoopCtx *cur_brk_info;
 
 int parse_compound_statement(int scoped);
 Node *parse_expression(char *name, int mode);
@@ -688,13 +688,13 @@ long truncate_to_kind(long value, int kind);
 
 /* ---- expr.c (segment 2ef5) */
 
-extern char token_num_kind;       /* TypeKind of the current numeric constant */
+extern char token_kind;       /* TypeKind of the current numeric constant */
 
 /* ---- decl.c (segment 27cf) */
 
 extern unsigned char token_flags[];   /* indexed by token: 0x30 = starts a declaration */
 extern char kind_is_float[];          /* indexed by TypeKind: 1 for float */
-extern int scope_7430;                /* cleared when a function scope opens; never read */
+extern int scope_level;                /* cleared when a function scope opens; never read */
 
 Type *intern_type_from(Type *t, int flags);   /* defined old-style in types.c */
 
@@ -712,7 +712,7 @@ extern char reg_code[26];
 extern char jcc_signed[12];       /* by relop - OP_EQ */
 extern char jcc_unsigned[12];
 
-typedef struct InsnOperand {      /* 10 bytes: insn_dst / insn_src, the operands of backend.emit_insn */
+typedef struct InsnOperand {      /* 10 bytes: insn_dst / insn_source, the operands of backend.emit_insn */
     unsigned char kind;           /* 0 none, 1 register, 2..4 immediate/address forms, 5 memory with segment override */
     unsigned char b1;             /* kind 5: the segment register (Reg) */
     unsigned char b2;             /* index register (6 = DI in the r/m encoding) */
@@ -766,15 +766,15 @@ typedef struct RegTrack {         /* 20 bytes, regtrack[] is indexed by Reg numb
 
 
 extern RegTrack regtrack[26];     /* 3420:0020 */
-extern RegLoc regtrack_key;       /* the location being looked up or stored to */
+extern RegLoc regtrack_lookup;       /* the location being looked up or stored to */
 extern InsnOperand insn_dst;
-extern InsnOperand insn_src;
+extern InsnOperand insn_source;
 extern char arith_insn_table[][4];/* 3420:14AC, by op - OP_ADD: mnemonic for forms 0x40, 0x00, 0x80 */
 extern unsigned sp_offset;
 
 void regtrack_reset(void);
 void regtrack_forget_location(int size);
-int regtrack_forget_flags(void);
+int regtrack_find_zero(void);
 void gen_insn(unsigned form, Node *insn, Node *dst, Node *src);
 int symbol_is_near(Node *n);
 
@@ -789,8 +789,8 @@ extern unsigned char punct_token[10];         /* by -class: the operator alone *
 extern unsigned char punct_assign_token[10];  /* the operator followed by '=' */
 extern unsigned char punct_double_token[10];  /* the operator doubled (++, &&, <<...), 0 = none */
 extern char char_class[3][256];   /* by character: C text, #define/#include/#line text, macro arguments */
-extern char near *char_class_ptr; /* one of char_class[] */
-extern char no_expand_next;       /* the next identifier is not macro-expanded */
+extern char near *char_class_p; /* one of char_class[] */
+extern char cur_no_expand;       /* the next identifier is not macro-expanded */
 extern void *lex_source_5038;     /* 3420:5038, cleared by lex_init and never read */
 
 void lex_init(void);
@@ -828,7 +828,7 @@ typedef struct OmfSource {        /* 26 bytes: a source or include file, for LIN
     struct OmfSource *next;
     char *name;
     int nlines;                   /* entries in lines_head */
-    unsigned index;               /* file index (omf_source_count); reset by omf_write_line_records */
+    unsigned index;               /* file index (omf_srccnt); reset by omf_write_line_records */
     unsigned written;             /* debug file number once the file-info comment is written */
     struct OmfSource *alias;      /* record of the same file opened earlier; omf_write_file_info uses that one */
     OmfLine *lines_head;
@@ -836,7 +836,7 @@ typedef struct OmfSource {        /* 26 bytes: a source or include file, for LIN
 } OmfSource;
 
 typedef struct OmfSegGroup {      /* 10 bytes */
-    char **group_name;            /* -> code_group_name / data_group_name / bss_group_name */
+    char **group_name;            /* -> code_grp / data_grp / bss_group_name */
     unsigned char segdef;         /* SEGDEF index of the segment */
     unsigned char in_group;       /* group name is set */
     unsigned grpdef;              /* GRPDEF index; segments whose group names match share one */
@@ -854,7 +854,7 @@ void obj_slot13_end_function(Scope *scope, Type *fntype);
 /* ---- asmout.c (segment 136b) */
 
 typedef struct AsmSegGroup {      /* 10 bytes, indexed by SEG_*; [0] and [SEG_STRING] are empty */
-    char **group_name;            /* -> code_group_name / data_group_name / bss_group_name */
+    char **group_name;            /* -> code_grp / data_grp / bss_group_name */
     int segdef;                   /* nonzero while the segment still has to be named in a GROUP line */
     char **seg_name;              /* -> code_seg_name / data_seg_name / bss_seg_name */
 } AsmSegGroup;
@@ -866,7 +866,7 @@ extern AsmSegGroup asm_seg_groups[5];
 extern char near *asm_size_names[20];     /* "byte", "word", ... by TypeKind - 1 */
 extern char asm_jcc_signed[12];           /* by relop - OP_EQ */
 extern char asm_jcc_unsigned[12];
-extern struct OmfSource *asm_code_offset; /* source file of the last line record (Ghidra: long) */
+extern struct OmfSource *asm_code_offs; /* source file of the last line record (Ghidra: long) */
 
 void asm_debug_record(int len);
 void asm_emit_code_item(CodeItem *item);

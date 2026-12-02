@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/CALL.OBJ",
 "base": "2D2E:0005",
+"dgroup": "3420",
 "codeseg": "CALL_TEXT",
 "database": null,
 "fixups": [
@@ -838,7 +839,7 @@
 "pos": 1235,
 "loc": 3,
 "self": false,
-"target": "REGTRACK_FORGET_FLAGS",
+"target": "REGTRACK_FIND_ZERO",
 "disp": 0,
 "exe": "49014e00",
 "obj": "00000000",

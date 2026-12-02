@@ -1,0 +1,209 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/SEARCHP.OBJ",
+"base": "33A7:0001",
+"dgroup": "3420",
+"codeseg": "SEARCHP_TEXT",
+"database": "4CBA",
+"fixups": [
+{
+"pos": 289,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:0122"
+},
+{
+"pos": 284,
+"loc": 3,
+"self": false,
+"target": "STRCPY",
+"disp": 0,
+"exe": "0400d023",
+"obj": "00000000",
+"addr": "33a7:011d"
+},
+{
+"pos": 274,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:0113"
+},
+{
+"pos": 242,
+"loc": 3,
+"self": false,
+"target": "__chmod",
+"disp": 0,
+"exe": "0a006023",
+"obj": "00000000",
+"addr": "33a7:00f3"
+},
+{
+"pos": 238,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:00ef"
+},
+{
+"pos": 229,
+"loc": 3,
+"self": false,
+"target": "STRCAT",
+"disp": 0,
+"exe": "0c00bc23",
+"obj": "00000000",
+"addr": "33a7:00e6"
+},
+{
+"pos": 219,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:00dc"
+},
+{
+"pos": 213,
+"loc": 3,
+"self": false,
+"target": "STRCAT",
+"disp": 0,
+"exe": "0c00bc23",
+"obj": "00000000",
+"addr": "33a7:00d6"
+},
+{
+"pos": 209,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "bf4c",
+"obj": "0500",
+"addr": "33a7:00d2"
+},
+{
+"pos": 204,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:00cd"
+},
+{
+"pos": 170,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:00ab"
+},
+{
+"pos": 155,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b375",
+"obj": "ffff",
+"addr": "33a7:009c"
+},
+{
+"pos": 147,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33a7:0094"
+},
+{
+"pos": 143,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:0090"
+},
+{
+"pos": 128,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:0081"
+},
+{
+"pos": 108,
+"loc": 3,
+"self": false,
+"target": "MOVMEM",
+"disp": 0,
+"exe": "0f008a23",
+"obj": "00000000",
+"addr": "33a7:006d"
+},
+{
+"pos": 91,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "b475",
+"obj": "0000",
+"addr": "33a7:005c"
+},
+{
+"pos": 37,
+"loc": 3,
+"self": false,
+"target": "GETENV",
+"disp": 0,
+"exe": "06007523",
+"obj": "00000000",
+"addr": "33a7:0026"
+},
+{
+"pos": 33,
+"loc": 1,
+"self": false,
+"target": "SEG:_DATA",
+"disp": 0,
+"exe": "ba4c",
+"obj": "0000",
+"addr": "33a7:0022"
+},
+{
+"pos": 16,
+"loc": 3,
+"self": false,
+"target": "__chmod",
+"disp": 0,
+"exe": "0a006023",
+"obj": "00000000",
+"addr": "33a7:0011"
+}
+]
+}

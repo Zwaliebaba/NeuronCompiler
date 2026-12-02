@@ -94,7 +94,7 @@ Node *fold_tree(Node *n)
         fatal(6);
     if (n == 0 || n->op == OP_NULL || n->op == OP_35)
         return n;
-    if (line_mode && n->op == OP_GLOBAL)
+    if (line_mode_on && n->op == OP_GLOBAL)
         return make_int_const(type_int, 0L);
     if (n->op >= OP_GLOBAL && n->op <= OP_VARARGS)
         return n;

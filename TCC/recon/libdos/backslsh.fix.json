@@ -1,0 +1,29 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/BACKSLSH.OBJ",
+"base": "3326:0003",
+"dgroup": "3420",
+"codeseg": "BACKSLSH_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 25,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "3326:001c"
+},
+{
+"pos": 14,
+"loc": 3,
+"self": false,
+"target": "STRUPR",
+"disp": 0,
+"exe": "eb024b1b",
+"obj": "00000000",
+"addr": "3326:0011"
+}
+]
+}

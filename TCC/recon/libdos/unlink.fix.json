@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/UNLINK.OBJ",
+"base": "33E5:0001",
+"dgroup": "3420",
+"codeseg": "UNLINK_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 18,
+"loc": 3,
+"self": false,
+"target": "BDOSPTR",
+"disp": 0,
+"exe": "0b002c23",
+"obj": "00000000",
+"addr": "33e5:0013"
+}
+]
+}

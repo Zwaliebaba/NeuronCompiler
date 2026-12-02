@@ -52,3 +52,14 @@ A small static library, written in C and compiled by `ncc` itself:
 - later, the helpers C23 features need (`<stdbit.h>`, `<stdckdint.h>` fallbacks).
 
 It is named in every object's default-library directives (06 §8), so linking needs no extra arguments.
+
+## 6. Transitional reconstructed compiler
+
+`NCC/NCC.slnx` builds the reconstructed compiler as a native Windows console
+program (Q-11). Its compiler code uses standard C headers rather than declaring
+library functions itself. `os.c` contains the host-specific file enumeration,
+file descriptors, process execution and signal handling. Host-side 16-bit
+assembly and DOS heap management are replaced with C implementations.
+
+The reconstructed code generator still targets 16-bit x86. Building this
+solution is a host-port validation, not Windows ARM64 target acceptance.

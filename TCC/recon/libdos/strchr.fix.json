@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/STRCHR.OBJ",
+"base": "33C5:000C",
+"dgroup": "3420",
+"codeseg": "STRCHR_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 60,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "33c5:0048"
+}
+]
+}

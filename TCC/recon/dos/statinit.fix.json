@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/STATINIT.OBJ",
 "base": "102E:000D",
+"dgroup": "3420",
 "codeseg": "STATINIT_TEXT",
 "database": null,
 "fixups": [

@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/READ.OBJ",
+"base": "33A2:0006",
+"dgroup": "3420",
+"codeseg": "READ_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 23,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "33a2:001d"
+}
+]
+}

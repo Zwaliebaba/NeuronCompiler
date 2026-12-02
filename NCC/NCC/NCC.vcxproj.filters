@@ -1,0 +1,64 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="asmout.c" />
+    <ClCompile Include="asmstmt.c" />
+    <ClCompile Include="branch.c" />
+    <ClCompile Include="call.c" />
+    <ClCompile Include="check.c" />
+    <ClCompile Include="codeq.c" />
+    <ClCompile Include="compile.c" />
+    <ClCompile Include="decl.c" />
+    <ClCompile Include="declartr.c" />
+    <ClCompile Include="expand.c" />
+    <ClCompile Include="expr.c" />
+    <ClCompile Include="fold.c" />
+    <ClCompile Include="frame.c" />
+    <ClCompile Include="ftime.c" />
+    <ClCompile Include="genexpr.c" />
+    <ClCompile Include="genstmt.c" />
+    <ClCompile Include="ident.c" />
+    <ClCompile Include="initzr.c" />
+    <ClCompile Include="insn.c" />
+    <ClCompile Include="intrin.c" />
+    <ClCompile Include="jumpopt.c" />
+    <ClCompile Include="kindtab.c" />
+    <ClCompile Include="labels.c" />
+    <ClCompile Include="lex.c" />
+    <ClCompile Include="lower.c" />
+    <ClCompile Include="macro.c" />
+    <ClCompile Include="main.c" />
+    <ClCompile Include="memory.c" />
+    <ClCompile Include="message.c" />
+    <ClCompile Include="objout.c" />
+    <ClCompile Include="omf.c" />
+    <ClCompile Include="operand.c" />
+    <ClCompile Include="options.c" />
+    <ClCompile Include="outfile.c" />
+    <ClCompile Include="pp.c" />
+    <ClCompile Include="ppinput.c" />
+    <ClCompile Include="predef.c" />
+    <ClCompile Include="regalloc.c" />
+    <ClCompile Include="source.c" />
+    <ClCompile Include="statinit.c" />
+    <ClCompile Include="stmt.c" />
+    <ClCompile Include="strlit.c" />
+    <ClCompile Include="structgn.c" />
+    <ClCompile Include="symbol.c" />
+    <ClCompile Include="tags.c" />
+    <ClCompile Include="tree.c" />
+    <ClCompile Include="types.c" />
+    <ClCompile Include="float.c" />
+    <ClCompile Include="globals.c" />
+    <ClCompile Include="os.c" />
+    <ClCompile Include="text.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="tcc.h" />
+    <ClInclude Include="tccgen.h" />
+    <ClInclude Include="os.h" />
+    <ClInclude Include="memory.h" />
+    <ClInclude Include="text.h" />
+    <ClInclude Include="float.h" />
+  </ItemGroup>
+</Project>

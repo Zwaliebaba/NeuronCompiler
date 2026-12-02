@@ -5,7 +5,7 @@
 
 #include "tcc.h"
 
-/* The newest string literal occupies the string segment from offset start to its end (seg_size[SEG_STRING]).
+/* The newest string literal occupies the string segment from offset start to its end (segment_lens[SEG_STRING]).
  * If the same bytes already occur earlier in the segment, the new copy is dropped and the earlier offset is
  * returned; otherwise start is returned. Only a string that does not cross a 1K block boundary is looked up. */
 int merge_string_literal(int start)
@@ -16,11 +16,11 @@ int merge_string_literal(int start)
     DataBlock *blk;
     char *dst;
 
-    len = seg_size[SEG_STRING] - start;
+    len = segment_lens[SEG_STRING] - start;
     dst = seg_cur_block[SEG_STRING]->data + (start & 0x3ff);
-    i = seg_size[SEG_STRING] - 1;
+    i = segment_lens[SEG_STRING] - 1;
     if (start >= len && (i & 0xfc00) == (start & 0xfc00)) {
-        chunk = seg_first_block[SEG_STRING];
+        chunk = seg_first_blk[SEG_STRING];
         asm push ds
         asm cld
         i = 0;
@@ -45,7 +45,7 @@ compare:
             asm pop di
             asm pop si
             asm pop ds
-            seg_size[SEG_STRING] = start;
+            segment_lens[SEG_STRING] = start;
             seg_cur_block[SEG_STRING]->used = start & 0x3ff;
             return i;
 next_byte:

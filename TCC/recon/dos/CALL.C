@@ -185,7 +185,7 @@ again:
     case TK_LONG:
     case TK_ULONG:
         if (n->op == OP_ICONST && n->u.ival == 0) {
-            reg = regtrack_forget_flags();
+            reg = regtrack_find_zero();
             if (reg != 0) {
                 gen_op_r(I_PUSH, reg);
                 gen_op_r(I_PUSH, reg);

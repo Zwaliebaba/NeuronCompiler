@@ -1,0 +1,39 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/FNSPLIT.OBJ",
+"base": "332E:0005",
+"dgroup": "3420",
+"codeseg": "FNSPLIT_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 194,
+"loc": 3,
+"self": false,
+"target": "STRNCPY",
+"disp": 0,
+"exe": "2f00d023",
+"obj": "00000000",
+"addr": "332e:00c7"
+},
+{
+"pos": 154,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "332e:009f"
+},
+{
+"pos": 27,
+"loc": 3,
+"self": false,
+"target": "STRNCPY",
+"disp": 0,
+"exe": "2f00d023",
+"obj": "00000000",
+"addr": "332e:0020"
+}
+]
+}

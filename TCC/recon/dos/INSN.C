@@ -5,6 +5,12 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4CCE-4CF3, laid out by TCC in identifier-hash order */
+RegLoc regtrack_lookup;                  /* 4CCE */
+InsnOperand insn_dst;                    /* 4CD6 */
+InsnOperand insn_source;                 /* 4CE0 */
+char unused_4cea_x[10];                  /* 4CEA: unreferenced */
+
 #define LOWORD(n)  (((int *)&(n)->u)[0])   /* low word of an OP_ICONST's value */
 #define HIWORD(n)  (((int *)&(n)->u)[1])   /* high word */
 #define LOC_EQ(a, b) ((a).kind == (b).kind && (a).aux == (b).aux && (a).sym == (b).sym)
@@ -55,20 +61,20 @@ void regtrack_reset(void)
     }
 }
 
-/* A store of size bytes to regtrack_key: registers that held the old value no longer do. */
+/* A store of size bytes to regtrack_lookup: registers that held the old value no longer do. */
 void regtrack_forget_location(int size)
 {
     int again;
 
-    if (size <= 2 && regtrack_key.kind != 2) {
+    if (size <= 2 && regtrack_lookup.kind != 2) {
         again = 1;
-        regtrack_key.aux--;
+        regtrack_lookup.aux--;
     } else
         again = 0;
 top:
-    if (LOC_EQ(regtrack_key, regtrack[R_ES].loc1))
+    if (LOC_EQ(regtrack_lookup, regtrack[R_ES].loc1))
         regtrack[R_ES].loc1.kind = 0;
-    if (LOC_EQ(regtrack_key, regtrack[R_ES].loc2))
+    if (LOC_EQ(regtrack_lookup, regtrack[R_ES].loc2))
         regtrack[R_ES].loc2.kind = 0;
     asm cld
     asm mov ax, ds
@@ -78,7 +84,7 @@ top:
     asm mov si, offset regtrack + 18h
 next_reg:
     asm mov ax, si
-    asm mov di, offset regtrack_key
+    asm mov di, offset regtrack_lookup
     asm mov cx, 4
     asm repe cmpsw
     asm mov si, ax
@@ -87,7 +93,7 @@ next_reg:
 loc2:
     asm add si, 8
     asm mov ax, si
-    asm mov di, offset regtrack_key
+    asm mov di, offset regtrack_lookup
     asm mov cx, 4
     asm repe cmpsw
     asm mov si, ax
@@ -99,12 +105,12 @@ done:
     asm jb next_reg
     if (again) {
         again = 0;
-        regtrack_key.aux++;
+        regtrack_lookup.aux++;
         goto top;
     }
 }
 
-/* The register AX..DI that holds the value at regtrack_key, 0 if none. */
+/* The register AX..DI that holds the value at regtrack_lookup, 0 if none. */
 static int near regtrack_find_location(void)
 {
     asm cld
@@ -115,7 +121,7 @@ static int near regtrack_find_location(void)
     asm mov si, offset regtrack + 18h
 next_reg:
     asm mov ax, si
-    asm mov di, offset regtrack_key
+    asm mov di, offset regtrack_lookup
     asm mov cx, 4
     asm repe cmpsw
     asm mov si, ax
@@ -124,7 +130,7 @@ next_reg:
 loc2:
     asm add si, 8
     asm mov ax, si
-    asm mov di, offset regtrack_key
+    asm mov di, offset regtrack_lookup
     asm mov cx, 4
     asm repe cmpsw
     asm mov si, ax
@@ -140,11 +146,11 @@ next:
 }
 
 /* The register that holds the constant 0, 0 if none. */
-int regtrack_forget_flags(void)
+int regtrack_find_zero(void)
 {
-    regtrack_key.aux = 0;
-    regtrack_key.sym = 0;
-    regtrack_key.kind = 2;
+    regtrack_lookup.aux = 0;
+    regtrack_lookup.sym = 0;
+    regtrack_lookup.kind = 2;
     return regtrack_find_location();
 }
 
@@ -249,20 +255,20 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
                 else if ((int)dst == R_ESDI)
                     dst = (Node *)R_DI;
                 if (regtrack_set_location(3, src)
-                    && (LOC_EQ(regtrack_key, regtrack[R_ES].loc1) || LOC_EQ(regtrack_key, regtrack[R_ES].loc2))) {
+                    && (LOC_EQ(regtrack_lookup, regtrack[R_ES].loc1) || LOC_EQ(regtrack_lookup, regtrack[R_ES].loc2))) {
                     op = I_MOV;
                     goto reuse_src;
                 }
                 regtrack[R_ES].loc2.kind = 0;
-                regtrack[R_ES].loc1.kind = regtrack_key.kind;
-                regtrack[R_ES].loc1.aux = regtrack_key.aux;
-                regtrack[R_ES].loc1.sym = regtrack_key.sym;
+                regtrack[R_ES].loc1.kind = regtrack_lookup.kind;
+                regtrack[R_ES].loc1.aux = regtrack_lookup.aux;
+                regtrack[R_ES].loc1.sym = regtrack_lookup.sym;
                 regtrack_set_location(smode, src);
                 rt = &regtrack[(int)dst];
                 rt->loc2.kind = 0;
-                rt->loc1.kind = regtrack_key.kind;
-                rt->loc1.aux = regtrack_key.aux;
-                rt->loc1.sym = regtrack_key.sym;
+                rt->loc1.kind = regtrack_lookup.kind;
+                rt->loc1.aux = regtrack_lookup.aux;
+                rt->loc1.sym = regtrack_lookup.sym;
                 break;
             case I_PUSH:
             case I_CMP:
@@ -327,14 +333,14 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
                 if (regtrack_set_location(dmode, dst)) {
                     if (smode == 5) {
                         rt = &regtrack[(int)src];
-                        if (LOC_EQ(rt->loc1, regtrack_key))
+                        if (LOC_EQ(rt->loc1, regtrack_lookup))
                             return;
-                        if (LOC_EQ(rt->loc2, regtrack_key))
+                        if (LOC_EQ(rt->loc2, regtrack_lookup))
                             return;
                         regtrack_forget_location(size);
-                        rt->loc2.kind = regtrack_key.kind;
-                        rt->loc2.aux = regtrack_key.aux;
-                        rt->loc2.sym = regtrack_key.sym;
+                        rt->loc2.kind = regtrack_lookup.kind;
+                        rt->loc2.aux = regtrack_lookup.aux;
+                        rt->loc2.sym = regtrack_lookup.sym;
                     } else
                         regtrack_forget_location(size);
                 }
@@ -359,9 +365,9 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
                     rt->loc2.sym = regtrack[(int)src].loc2.sym;
                 } else {
                     regtrack_set_location(smode, src);
-                    rt->loc1.kind = regtrack_key.kind;
-                    rt->loc1.aux = regtrack_key.aux;
-                    rt->loc1.sym = regtrack_key.sym;
+                    rt->loc1.kind = regtrack_lookup.kind;
+                    rt->loc1.aux = regtrack_lookup.aux;
+                    rt->loc1.sym = regtrack_lookup.sym;
                 }
             }
             break;
@@ -446,7 +452,7 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
                 op = I_INC;
             } else if ((int)src == 2 && dmode == 0x20 && dst != (Node *)R_SP && size > 2) {
                 insn_operand_effects(&insn_dst, dmode, dst);
-                insn_src.kind = 0;
+                insn_source.kind = 0;
                 backend.emit_insn(I_INC, size);
                 backend.emit_insn(I_INC, size);
                 return;
@@ -463,7 +469,7 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
                 op = I_DEC;
             } else if ((int)src == 2 && dmode == 0x20 && dst != (Node *)R_SP && size > 2) {
                 insn_operand_effects(&insn_dst, dmode, dst);
-                insn_src.kind = 0;
+                insn_source.kind = 0;
                 backend.emit_insn(I_DEC, size);
                 backend.emit_insn(I_DEC, size);
                 return;
@@ -480,17 +486,17 @@ void gen_insn(unsigned form, Node *insn, Node *dst, Node *src)
         op = I_SUB;
     }
     insn_operand_effects(&insn_dst, dmode, dst);
-    insn_operand_effects(&insn_src, smode, src);
+    insn_operand_effects(&insn_source, smode, src);
     backend.emit_insn(op, size);
 }
 
-/* A store of size bytes from regtrack_key on: forgets it word by word. */
+/* A store of size bytes from regtrack_lookup on: forgets it word by word. */
 static void near regtrack_forget_block(int size)
 {
     do {
         regtrack_forget_location(5);
         size -= 2;
-        regtrack_key.aux += 2;
+        regtrack_lookup.aux += 2;
     } while (size > 0);
 }
 
@@ -598,10 +604,10 @@ static void near operand_collect_regs(InsnOperand near *d, Node *n)
     }
 }
 
-/* Sets regtrack_key to the location an operand names; 0 if it names none. */
+/* Sets regtrack_lookup to the location an operand names; 0 if it names none. */
 static int near regtrack_set_location(int mode, Node *v)
 {
-    regtrack_key.kind = 0;
+    regtrack_lookup.kind = 0;
     switch (mode) {
     case 0:
     case 5:
@@ -610,25 +616,25 @@ static int near regtrack_set_location(int mode, Node *v)
     case 0x20:
         return 0;
     case 4:
-        regtrack_key.aux = (int)v;
-        regtrack_key.sym = 0;
-        regtrack_key.kind = 2;
+        regtrack_lookup.aux = (int)v;
+        regtrack_lookup.sym = 0;
+        regtrack_lookup.kind = 2;
         return 1;
     default:
         if (OPND_FLAGS(v) & 0x80)
             return 0;
-        switch (regtrack_key.kind = v->op) {
+        switch (regtrack_lookup.kind = v->op) {
         case OP_GLOBAL:
         case OP_AUTO:
         case OP_08:
-            regtrack_key.aux = v->u.s.val;
-            regtrack_key.sym = v->u.s.sym;
+            regtrack_lookup.aux = v->u.s.val;
+            regtrack_lookup.sym = v->u.s.sym;
             if (mode == 3 || mode == 0x18)
-                regtrack_key.aux += 2;
+                regtrack_lookup.aux += 2;
             return 1;
         }
     }
-    regtrack_key.kind = 0;
+    regtrack_lookup.kind = 0;
     return 0;
 }
 

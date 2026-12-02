@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="NCC/NCC.vcxproj" Id="6b471f79-818c-4f82-a484-c0023b594233" />
+</Solution>

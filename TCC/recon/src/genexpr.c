@@ -7,6 +7,13 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F1C-4F2D, laid out by TCC in identifier-hash order */
+char *bss_seg_name;                      /* 4F1C */
+unsigned cur_segment;                    /* 4F20 */
+char *code_seg_name;                     /* 4F22 */
+char *data_seg_name;                     /* 4F26 */
+char *bss_group_name;                    /* 4F2A */
+
 /* Case of gen_expr_node's switch, by node op and kind. */
 unsigned char expr_table[63][19] = {
     {0, 0, 0, 0, 0, 81, 81, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 81, 0},   /* op 0 */
@@ -134,7 +141,7 @@ int gen_expr_node(Node **pn, int mask)
             break;
         }
         backend.select_segment3();
-        k = seg_size[SEG_STRING];
+        k = segment_lens[SEG_STRING];
         for (i = 0; i < 4; i++)
             omf_put_data_byte(((char *)&f)[i]);
         t = basic_type(TK_FLOAT, 0);
@@ -150,7 +157,7 @@ int gen_expr_node(Node **pn, int mask)
         double d;
 
         backend.select_segment3();
-        k = seg_size[SEG_STRING];
+        k = segment_lens[SEG_STRING];
         __ld_to_double(&n->u.fval, &d);
         for (i = 0; i < 8; i++)
             omf_put_data_byte(((char *)&d)[i]);
@@ -166,7 +173,7 @@ int gen_expr_node(Node **pn, int mask)
         Type *t;
 
         backend.select_segment3();
-        k = seg_size[SEG_STRING];
+        k = segment_lens[SEG_STRING];
         for (i = 0; i < 10; i++)
             omf_put_data_byte(n->u.fval[i]);
         t = basic_type(TK_LDOUBLE, 0);
@@ -412,10 +419,10 @@ int gen_expr_node(Node **pn, int mask)
             break;
         }
     case 22:
-        src = make_int_const(type_short, 0L);
-        dst = make_int_const(type_short, 1L);
-        src = make_node(OP_COLON, type_short, dst, src);
-        *pn = make_node(OP_COND, type_short, n, src);
+        src = make_int_const(typ_short, 0L);
+        dst = make_int_const(typ_short, 1L);
+        src = make_node(OP_COLON, typ_short, dst, src);
+        *pn = make_node(OP_COND, typ_short, n, src);
         break;
     case 23:
         if (mask == -1) {

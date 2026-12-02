@@ -4,6 +4,25 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5050-508F, laid out by TCC in identifier-hash order */
+struct Scope outer_func_scope;           /* 5050 */
+struct Symbol *cur_func;                 /* 5066 */
+char pad_506a[4];                        /* 506A: unreferenced */
+GotoLabel *fn_lbls;                      /* 506E */
+struct Label *exit_lbl;                  /* 5072 */
+unsigned statics;                        /* 5076 */
+unsigned frame_size;                     /* 5078 */
+struct Type *fn_ret_type;                /* 507A */
+unsigned char ret_kinds;                 /* 507E */
+char func_flags;                         /* 507F */
+unsigned param_bytes;                    /* 5080 */
+unsigned reg_save_size;                  /* 5082 */
+struct Stmt *fn_stmt_list;               /* 5084 */
+struct Stmt *fn_stmt_last;               /* 5088 */
+char spare_508c_s[2];                    /* 508C: unreferenced */
+char regvar_count;                       /* 508E */
+unsigned char prologue_style;            /* 508F */
+
 static Type *near lookup_typedef_name(char *name);
 static Tag *near parse_struct_union_specifier(int kind);
 static void near parse_struct_union_body(Type *t, Tag *tag);
@@ -21,7 +40,7 @@ void parse_translation_unit(void)
         poll_ctrl_break();
         if (next_token() == TOK_EOF)
             return;
-        cur_line = src_line;
+        cur_line_num = source_line;
         if (cur_token == TOK_ASM)
             asm_statement();
         else if (cur_token == TOK_RBRACE)
@@ -31,19 +50,19 @@ void parse_translation_unit(void)
                 t = parse_decl_specifiers();
                 if (t == 0)
                     continue;
-                if (decl_storage_class == 0)
-                    decl_storage_class = 1;
-                else if (decl_storage_class == 5 || decl_storage_class == 10) {
+                if (dcl_scs == 0)
+                    dcl_scs = 1;
+                else if (dcl_scs == 5 || dcl_scs == 10) {
                     error(0x8c);
-                    decl_storage_class = 1;
+                    dcl_scs = 1;
                 }
             } else {
-                decl_storage_class = 1;
+                dcl_scs = 1;
                 t = 0;
             }
             if (cur_token != TOK_SEMI) {
-                decl_params = 0;
-                parse_declaration(decl_storage_class, t, 1);
+                idlist = 0;
+                parse_declaration(dcl_scs, t, 1);
             }
         }
         arena_release_all();
@@ -76,34 +95,34 @@ Type *parse_decl_specifiers(void)
     is_long = 0;
     kind = 0;
     flags = 0;
-    decl_storage_class = 0;
+    dcl_scs = 0;
     do {
         done = 0;
         switch (cur_token) {
         case TOK_STATIC:
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x9a);
-            decl_storage_class = 3;
+            dcl_scs = 3;
             break;
         case TOK_EXTERN:
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x9a);
-            decl_storage_class = 2;
+            dcl_scs = 2;
             break;
         case TOK_TYPEDEF:
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x9a);
-            decl_storage_class = 8;
+            dcl_scs = 8;
             break;
         case TOK_AUTO:
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x9a);
-            decl_storage_class = 5;
+            dcl_scs = 5;
             break;
         case TOK_REGISTER:
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x9a);
-            decl_storage_class = 10;
+            dcl_scs = 10;
             break;
         case TOK_CONST:
             if (flags & 0x40)
@@ -192,7 +211,7 @@ Type *parse_decl_specifiers(void)
             done = 1;
         }
         next_token();
-        cur_line = src_line;
+        cur_line_num = source_line;
     } while (done == 0);
     if ((is_long && is_short) || (is_signed && is_unsigned))
         error(0x9c);
@@ -256,7 +275,7 @@ static Tag *near parse_struct_union_specifier(int kind)
     char *name;
     int saved;
 
-    saved = decl_storage_class;
+    saved = dcl_scs;
     if (next_token() == TOK_IDENT) {
         name = (char *)token_value;
         next_token();
@@ -266,7 +285,7 @@ static Tag *near parse_struct_union_specifier(int kind)
         tag = declare_tag(name, kind);
         while (next_token() != TOK_RBRACE && cur_token != TOK_EOF) {
             t = parse_decl_specifiers();
-            if (decl_storage_class != 0)
+            if (dcl_scs != 0)
                 error(0x8c);
             if (cur_token == TOK_COLON) {
                 next_token();
@@ -289,7 +308,7 @@ static Tag *near parse_struct_union_specifier(int kind)
         syntax_error_recover(0x8e);
         tag = 0;
     }
-    decl_storage_class = saved;
+    dcl_scs = saved;
     return tag;
 }
 
@@ -313,7 +332,7 @@ static void near parse_struct_union_body(Type *t, Tag *tag)
                 error(0x8e);
         } else
             bits = 0;
-        declare_struct_member(decl_name, tag, mt, bits);
+        declare_struct_member(dcl_name, tag, mt, bits);
         if (cur_token != TOK_COMMA)
             break;
         next_token();
@@ -382,10 +401,10 @@ void cdecl syntax_error_recover(int msgno, ...)
     int tok;
     int depth;
 
-    cur_line = src_line;
+    cur_line_num = source_line;
     tok = cur_token;
     error(msgno, (&msgno)[1], (&msgno)[2]);
-    if (line_mode) {
+    if (line_mode_on) {
         while (tok != TOK_EOF && tok != TOK_NEWLINE)
             tok = next_token();
     } else {
@@ -398,7 +417,7 @@ void cdecl syntax_error_recover(int msgno, ...)
                 depth = 1;
                 for (;;) {
                     tok = next_token();
-                    cur_line = src_line;
+                    cur_line_num = source_line;
                     if (tok == TOK_EOF)
                         return;
                     if (tok == TOK_RBRACE) {
@@ -413,7 +432,7 @@ void cdecl syntax_error_recover(int msgno, ...)
             } else if (tok == TOK_STRING)
                 read_string_literal(0);
             tok = next_token();
-            cur_line = src_line;
+            cur_line_num = source_line;
         }
         if (tok == TOK_RBRACE)
             unget_token();
@@ -426,12 +445,12 @@ void parse_local_declaration(void)
 
     t = parse_decl_specifiers();
     if (t != 0) {
-        if (decl_storage_class == 0)
-            decl_storage_class = 5;
-        else if (decl_storage_class == 3)
-            decl_storage_class = 4;
+        if (dcl_scs == 0)
+            dcl_scs = 5;
+        else if (dcl_scs == 3)
+            dcl_scs = 4;
         if (cur_token != TOK_SEMI)
-            parse_declaration(decl_storage_class, t, 0);
+            parse_declaration(dcl_scs, t, 0);
     }
 }
 
@@ -489,7 +508,7 @@ static int near parse_declaration(int sclass, Type *t, int top)
             case 2:
                 if (decl_modifier5 || ds_not_dgroup)
                     flags |= 0x100;
-                if (decl_call_conv == 1 || (decl_call_conv == 0 && opt_pascal))
+                if (decl_cc == 1 || (decl_cc == 0 && opt_pascal))
                     flags |= 0x80;
                 if (cur_token == TOK_ASSIGN) {
                     if (top == 0) {
@@ -501,7 +520,7 @@ static int near parse_declaration(int sclass, Type *t, int top)
                 }
                 break;
             case 1:
-                if (decl_call_conv == 1 || (decl_call_conv == 0 && opt_pascal))
+                if (decl_cc == 1 || (decl_cc == 0 && opt_pascal))
                     flags |= 0x80;
             case 3:
             case 4:
@@ -514,16 +533,16 @@ static int near parse_declaration(int sclass, Type *t, int top)
                     error(0x5e);
             }
         if (cur_scope != 0)
-            sym = new_symbol(decl_name, sc, type, flags);
+            sym = new_symbol(dcl_name, sc, type, flags);
         else
-            sym = check_redeclaration(decl_name, sc, type, flags);
+            sym = check_redeclaration(dcl_name, sc, type, flags);
         if (cur_token == TOK_ASSIGN) {
             if (sc == 1 || sc == 3 || sc == 4) {
                 if ((sym->type->flags & 0x40) && opt_merge_strings && sym->type->kind == TK_ARRAY &&
                     sym->type->base->kind <= TK_UCHAR) {
                     (*backend.select_segment3)();
                     merged = 1;
-                    start = seg_size[SEG_STRING];
+                    start = segment_lens[SEG_STRING];
                 } else {
                     (*backend.begin_data_segment)();
                     (*backend.align)(type_alignment(sym->type));
@@ -566,26 +585,26 @@ static int near parse_function_definition(int sclass, Type *type, int flags)
 
     if (sclass == 2)
         sclass = 1;
-    sym = check_redeclaration(decl_name, sclass, type, flags | 0x10);
+    sym = check_redeclaration(dcl_name, sclass, type, flags | 0x10);
     cur_func = sym;
-    func_return_type = sym->type->base;
-    cur_scope = &func_scope;
-    func_flag_748b = 1;
+    fn_ret_type = sym->type->base;
+    cur_scope = &outer_func_scope;
+    first_func_x748b = 1;
     cur_func_name = sym->name;
-    begin_function_body(decl_file, decl_line);
-    if (type->tag == 0 && decl_params != 0) {
+    begin_function_body(decl_file, decl_ln);
+    if (type->tag == 0 && idlist != 0) {
         while (cur_token != TOK_EOF && cur_token != TOK_LBRACE) {
             if (is_decl_specifier_start(cur_token)) {
                 t = parse_decl_specifiers();
                 if (t == 0)
                     continue;
-                if (decl_storage_class == 0)
-                    decl_storage_class = 6;
-                else if (decl_storage_class != 10 && decl_storage_class != 8) {
+                if (dcl_scs == 0)
+                    dcl_scs = 6;
+                else if (dcl_scs != 10 && dcl_scs != 8) {
                     error(0x8c);
-                    decl_storage_class = 6;
+                    dcl_scs = 6;
                 }
-                if (cur_token != TOK_SEMI && !parse_old_style_param_decls(decl_storage_class, t)) {
+                if (cur_token != TOK_SEMI && !parse_old_style_param_decls(dcl_scs, t)) {
                     cur_scope = 0;
                     return 0;
                 }
@@ -598,7 +617,7 @@ static int near parse_function_definition(int sclass, Type *type, int flags)
             }
             next_token();
         }
-        finalize_param_symbols(params = decl_params);
+        finalize_param_symbols(params = idlist);
         ptag = sym->type->tag;
         if (ptag != 0)
             match_old_style_params(sym, ptag->members, params->members);
@@ -612,24 +631,24 @@ static int near parse_function_definition(int sclass, Type *type, int flags)
     t = cur_func->type->base;
     if (struct_needs_hidden_return(t)) {
         (*backend.begin_bss_segment)();
-        func_static_base = separate_bss ? seg_size[SEG_BSS] : seg_size[SEG_DATA];
+        statics = bss_split ? segment_lens[SEG_BSS] : segment_lens[SEG_DATA];
         (*backend.define_symbol)(type_sizeof(t));
     }
     if (opt_debug_info)
         scope = stmt_scope_begin(cur_scope);
     reach = parse_compound_statement(1);
-    stmt_label(return_label);
+    stmt_label(exit_lbl);
     check_undefined_labels();
-    func_type_flags = type->flags;
+    func_flags = type->flags;
     if (reach) {
-        if (func_return_type->kind != TK_KIND_F)
+        if (fn_ret_type->kind != TK_KIND_F)
             warning(0xaf);
-        else if (return_kinds == 2)
+        else if (ret_kinds == 2)
             warning(0xae);
     }
     gen_function_body(scope, token_file, token_line);
     cur_func_name = 0;
-    func_flag_748b = 1;
+    first_func_x748b = 1;
     return 1;
 }
 
@@ -673,9 +692,9 @@ static int near parse_old_style_param_decls(int sclass, Type *t)
         if (pt->kind == TK_KIND_11)
             pt = make_pointer_type(pt, 0);
         if (sclass == 8)
-            check_redeclaration(decl_name, sclass, pt, 0);
+            check_redeclaration(dcl_name, sclass, pt, 0);
         else
-            declare_parameter(decl_params, decl_name, sclass, pt);
+            declare_parameter(idlist, dcl_name, sclass, pt);
         if (cur_token != TOK_COMMA)
             break;
         next_token();
@@ -694,10 +713,10 @@ void begin_function_scope(void)
     if (cur_scope != 0)
         error(0x92);
     else {
-        setmem(&func_scope, 0x40, 0);
-        return_label = new_label();
-        scope_7430 = 0;
-        cur_scope = &func_scope;
-        decl_params = 0;
+        setmem(&outer_func_scope, 0x40, 0);
+        exit_lbl = new_label();
+        scope_level = 0;
+        cur_scope = &outer_func_scope;
+        idlist = 0;
     }
 }

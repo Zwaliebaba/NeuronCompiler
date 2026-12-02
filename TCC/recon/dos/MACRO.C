@@ -58,14 +58,14 @@ int is_macro_defined(char *name)
     return m != 0 && m->sclass == 12;
 }
 
-/* Interns the current token into cur_ident and returns whether it names a macro. */
+/* Interns the current token into current_ident and returns whether it names a macro. */
 int lookup_macro_for_token(void)
 {
     Ident *id;
     Macro *m;
 
     id = intern_name(tokbuf_ptr, 0);
-    cur_ident = id;
+    current_ident = id;
     m = (Macro *)id->binding;
     return m != 0 && m->sclass == 12;
 }

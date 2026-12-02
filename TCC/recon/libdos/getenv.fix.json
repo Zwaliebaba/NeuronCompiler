@@ -1,0 +1,39 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/GETENV.OBJ",
+"base": "3375:0006",
+"dgroup": "3420",
+"codeseg": "GETENV_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 103,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3475",
+"obj": "0000",
+"addr": "3375:006d"
+},
+{
+"pos": 74,
+"loc": 1,
+"self": false,
+"target": "SEG:_BSS",
+"disp": 0,
+"exe": "3475",
+"obj": "0000",
+"addr": "3375:0050"
+},
+{
+"pos": 9,
+"loc": 1,
+"self": false,
+"target": "__envseg",
+"disp": 0,
+"exe": "1e00",
+"obj": "0000",
+"addr": "3375:000f"
+}
+]
+}

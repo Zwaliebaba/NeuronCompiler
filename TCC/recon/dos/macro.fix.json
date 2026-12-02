@@ -1,6 +1,7 @@
 {
 "obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/MACRO.OBJ",
 "base": "24BC:0007",
+"dgroup": "3420",
 "codeseg": "MACRO_TEXT",
 "database": null,
 "fixups": [
@@ -28,7 +29,7 @@
 "pos": 486,
 "loc": 1,
 "self": false,
-"target": "CUR_IDENT",
+"target": "CURRENT_IDENT",
 "disp": 0,
 "exe": "1e50",
 "obj": "0000",
@@ -38,7 +39,7 @@
 "pos": 482,
 "loc": 1,
 "self": false,
-"target": "CUR_IDENT",
+"target": "CURRENT_IDENT",
 "disp": 0,
 "exe": "2050",
 "obj": "0200",

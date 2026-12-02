@@ -4,6 +4,10 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4FFE-5001, laid out by TCC in identifier-hash order */
+unsigned func_has_asm;                   /* 4FFE */
+unsigned jumps_changed;                  /* 5000 */
+
 #define JMP(s)  ((StmtJump *)(s))
 #define COND(s) ((StmtCond *)(s))
 #define SW(s)   ((StmtSwitch *)(s))
@@ -36,7 +40,7 @@ void optimize_jumps(void)
 
     do {
         jumps_changed = 0;
-        for (s = stmt_head; s != 0; s = nx) {
+        for (s = fn_stmt_list; s != 0; s = nx) {
             poll_ctrl_break();
             nx = s->next;
             switch (s->kind) {
@@ -437,10 +441,10 @@ static void near retarget_jump_nolink(StmtCond *c, StmtJump *j)
 
 void unlink_stmt(Stmt *s)
 {
-    if (s == stmt_head)
-        stmt_head = s->next;
-    if (s == stmt_tail)
-        stmt_tail = s->prev;
+    if (s == fn_stmt_list)
+        fn_stmt_list = s->next;
+    if (s == fn_stmt_last)
+        fn_stmt_last = s->prev;
     if (s->kind == SK_JUMP)
         label_remove_user(JMP(s));
     if (s->prev != 0)
@@ -453,9 +457,9 @@ void unlink_stmt(Stmt *s)
 static void near insert_stmt_after(Stmt *s, Stmt *after)
 {
     if (after == 0) {
-        stmt_head->prev = s;
-        s->next = stmt_head;
-        stmt_head = s;
+        fn_stmt_list->prev = s;
+        s->next = fn_stmt_list;
+        fn_stmt_list = s;
     } else {
         after->next->prev = s;
         s->next = after->next;

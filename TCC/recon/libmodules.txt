@@ -1,0 +1,54 @@
+# TCC.EXE startup and private run-time library, in link (image) order.
+# module    lang  code start  data (DGROUP 3420 offset or -)
+# lang: c = tcc -c -ml -p -O -Z -G -d, cnz = the same without -Z (#pragma inline modules go through TASM), asm = tasm /mx
+c0          asm   1000:0000   0000   # startup; linked first. DGROUP 0000-001F (errno, heap, psp, envseg)
+ldiv        asm   101E:000C   -      # _TEXT (declared in c0): long helpers, linked right after c0
+llsh        asm   101E:00B1   -
+lrsh        asm   101E:00D0   -
+lursh       asm   101E:00EE   -
+#           (the application modules of recon/modules.txt are linked here)
+ldarith     cnz   3258:000D   -      # software 80-bit long double (constant folding)
+ldcmp       cnz   32C1:0007   -
+ldconv      cnz   32C8:0007   -
+ldint       cnz   32E5:0008   -
+ldpow10     cnz   3301:000E   4B34
+ldscan      cnz   3309:000A   -
+atol        c     331B:0009   -      # atol, atoi
+backslsh    c     3326:0003   -
+bdos        c     332B:000F   -
+bdosptr     c     332C:000B   -
+fnsplit     c     332E:0005   -
+bsearch     c     3359:0007   -
+chmod       c     3360:000A   -
+close       c     3363:0004   -
+creat       c     3365:0002   -
+ctype       c     -           4BB8   # data only: _ctype
+dosexec     c     3367:0001   -
+findfirs    c     336D:0002   -
+getdate     c     3372:000C   -
+getenv      c     3375:0006   -
+getvect     c     337E:0009   -
+longjmp     c     3380:000E   -
+lseek       c     3387:0008   -
+lxmul       asm   3389:000B   -
+movmem      c     338A:000F   -
+open        c     3390:0004   -
+pada        asm   3392:0003   -
+padd        asm   339A:0006   -
+psbp        asm   33A0:0001   -
+read        c     33A2:0006   -
+scopy       asm   33A4:0006   -
+searchp     c     33A7:0001   4CBA
+setcarry    asm   33B9:000C   -
+setmem      c     33B9:000E   -
+strcat      c     33BC:000C   -
+strchr      c     33C5:000C   -
+strcmp      c     33CE:0003   -
+strcpy      c     33D0:0004   -
+stricmp     c     33D8:0003   -
+strlen      c     33DE:000E   -
+tolower     c     33E0:0009   -
+unlink      c     33E5:0001   -
+write       c     33E7:0007   -
+printf      c     33E9:0007   4CC2
+ltoa10      asm   3411:000D   -

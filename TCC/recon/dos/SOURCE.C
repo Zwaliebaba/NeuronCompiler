@@ -3,6 +3,13 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:502C-503F, laid out by TCC in identifier-hash order */
+unsigned char *src_end;                  /* 502C */
+struct Source *src_free;                 /* 5030 */
+unsigned char *src_ptr;                  /* 5034 */
+void *lex_source_5038;                   /* 5038 */
+struct Source *cur_file_source;          /* 503C */
+
 static char newline_text[] = "\r";      /* pushed after a file is opened, so that its first line is line 1 */
 StringSource string_source = { SRC_STRING };
 static char eof_text[2] = { '\r', EOF_CHAR };   /* what a file reads as once _read returns nothing */
@@ -41,18 +48,18 @@ int open_source_file(char *name)
     s->buf = (unsigned char *)(s + 1);
     s->pos = 0;
     s->u.file_name = cur_file_name;
-    s->v.f.line = src_line;
+    s->v.f.line = source_line;
     s->if_stack = if_stack;
     push_source(s);
     cur_file_source = s;
     if_stack = 0;
     cur_file_name = xalloc(strlen(name) + 1);
     strcpy(cur_file_name, name);
-    src_line = 0;
+    source_line = 0;
     push_string_source(newline_text);
     if (opt_line_numbers || opt_debug_info || opt_asm_output) {
-        s->v.f.omf_file = src_file_index;
-        src_file_index = omf_note_source_open(cur_file_name);
+        s->v.f.omf_file = src_fileno;
+        src_fileno = omf_note_source_open(cur_file_name);
     }
     return 1;
 }
@@ -99,10 +106,10 @@ int close_source_file(int mode)
         if (prev != 0) {
             s = cur_source;
             if_stack = s->if_stack;
-            src_line = s->v.f.line;
+            source_line = s->v.f.line;
             if (mode == 0 && (opt_line_numbers || opt_debug_info || opt_asm_output))
-                src_file_index = omf_note_source_close(s->v.f.omf_file);
-            cur_line = src_line;
+                src_fileno = omf_note_source_close(s->v.f.omf_file);
+            cur_line_num = source_line;
             cur_file_name = s->u.file_name;
             free_source_file(cur_source);
             cur_file_source = prev;
@@ -127,9 +134,9 @@ void push_macro_text_source(Macro *m, MacroArg *args, char *text)
         id = (Ident *)(m->name - 10);
         id->binding = m->shadowed;
     }
-    if (macro_source_free != 0) {
-        s = macro_source_free;
-        macro_source_free = s->prev;
+    if (src_free != 0) {
+        s = src_free;
+        src_free = s->prev;
     } else {
         s = xalloc(22);
         s->handle = SRC_MACRO;
@@ -197,8 +204,8 @@ int source_getc_slow(void)
                     s->u.args = p->next;
                     mem_free(p);
                 }
-                s->prev = macro_source_free;
-                macro_source_free = s;
+                s->prev = src_free;
+                src_free = s;
             } else {
                 q = src_end + 1;
                 switch (c) {
@@ -213,12 +220,12 @@ int source_getc_slow(void)
                     p = s->u.args;
                     for (c &= 0x7f; c > 1; c--)
                         p = p->next;
-                    pending_string = &p->text;
+                    queued_string = &p->text;
                     c = '"';
                     break;
                 case 0xfc:
                     c = 0;
-                    no_expand_next = 1;
+                    cur_no_expand = 1;
                     break;
                 case 0xff:
                     c = *q++;
@@ -256,7 +263,7 @@ int source_getc_slow(void)
 }
 
 /* Copies a quoted string or character constant through emit, the opening quote included. A string left by
- * a stringized macro argument (pending_string) is copied instead. Returns 0 at an unterminated end of line
+ * a stringized macro argument (queued_string) is copied instead. Returns 0 at an unterminated end of line
  * (E111 if report is set). */
 int scan_quoted_text(int quote, void (*emit)(char), int report)
 {
@@ -264,14 +271,14 @@ int scan_quoted_text(int quote, void (*emit)(char), int report)
     register int c;
 
     emit(quote);
-    if (pending_string != 0) {
-        for (p = pending_string; *p != 0; p++) {
+    if (queued_string != 0) {
+        for (p = queued_string; *p != 0; p++) {
             if (*p == ' ' && p[1] == 0)
                 break;
             emit(*p);
         }
         emit(quote);
-        pending_string = 0;
+        queued_string = 0;
         return 1;
     }
     while ((c = GETC()) != EOF_CHAR && c != '\r') {

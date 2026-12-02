@@ -11,15 +11,15 @@ Ident *intern_name(char *name, int value)
 
     h = strlen(name);
     h = (h << 5) + (unsigned char)name[0] + ((unsigned char)name[h - 1] << 2) & 0x3ff;
-    if (ident_hash[h] == 0) {
-        ident_hash[h] = id = xalloc(strlen(name) + sizeof(Ident));
+    if (ident_tab[h] == 0) {
+        ident_tab[h] = id = xalloc(strlen(name) + sizeof(Ident));
         id->next = 0;
         id->binding = 0;
         id->value = value;
         strcpy(&id->name, name);
         return id;
     }
-    for (id = ident_hash[h]; ; id = id->next) {
+    for (id = ident_tab[h]; ; id = id->next) {
         if (strcmp(&id->name, name) == 0)
             return id;
         if (id->next == 0)

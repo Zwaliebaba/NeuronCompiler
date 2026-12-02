@@ -1,6 +1,7 @@
 DOSBox version 0.74-3
 Copyright 2002-2019 DOSBox Team, published under GNU GPL.
 ---
-CONFIG:Loading primary settings from config file experiments\run.conf
+CONFIG:Loading primary settings from config file C:\Users\zwali\source\NeuronCompiler\TCC\experiments\run.conf
 MIDI:Opened device:win32
-SHELL:Redirect output to LINK.TXT
+SHELL:Redirect output to OUT.TXT
+SHELL:Redirect output to OUT.TXT

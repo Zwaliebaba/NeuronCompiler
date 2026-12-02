@@ -3,6 +3,9 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:4F0A-4F0B, laid out by TCC in identifier-hash order */
+unsigned sp_offset;                      /* 4F0A */
+
 int cdecl __abs__(int x);               /* stdlib.h: abs is the in-line function */
 #define abs(x) __abs__(x)
 
@@ -961,7 +964,7 @@ int is_long_shr16(Node *n)
 }
 
 /* Evaluates an operand with gen_value mask 10 (R_ES), through BX first unless it is simple. */
-static Node *near gen_into_dxax(Node *n)
+static Node *near gen_into_es(Node *n)
 {
     if (is_simple_operand(n))
         return gen_value(n, R_ES);
@@ -983,7 +986,7 @@ Node *gen_long_helper_op(Node *a, Node *b, int mask)
     if (b->op == OP_ICONST) {
         b->kind = TK_USHORT;
         if (mask == (int)0x8100) {
-            a = gen_into_dxax(a);
+            a = gen_into_es(a);
             b = gen_value(b, R_BX);
             gen_binary_operands(&a, R_ES, &b, R_BX);
             r = R_ESBX;
@@ -997,7 +1000,7 @@ Node *gen_long_helper_op(Node *a, Node *b, int mask)
         b = b->u.b.left;
         if (abs(OPND_MODE(a)) > abs(OPND_MODE(b))) {
             if (mask == (int)0x8100) {
-                a = gen_into_dxax(a);
+                a = gen_into_es(a);
                 b = gen_value(b, R_BX);
                 gen_binary_operands(&a, R_ES, &b, R_BX);
                 r = R_ESBX;
@@ -1009,7 +1012,7 @@ Node *gen_long_helper_op(Node *a, Node *b, int mask)
             }
         } else if (mask == (int)0x8100) {
             b = gen_value(b, R_BX);
-            a = gen_into_dxax(a);
+            a = gen_into_es(a);
             gen_binary_operands(&b, R_BX, &a, R_ES);
             r = R_ESBX;
         } else {
@@ -1232,10 +1235,10 @@ void data_emit_byte(int b)
 /* Records that SI or DI is used, for the register-variable save in the prologue. */
 void note_si_di_use(int reg)
 {
-    if (reg == R_SI && regvar_level < 1)
-        regvar_level = 1;
+    if (reg == R_SI && regvar_count < 1)
+        regvar_count = 1;
     else if (reg == R_DI)
-        regvar_level = 2;
+        regvar_count = 2;
 }
 
 /* Declares a run-time helper as an external function (far, or near with opt_near_helpers). */
@@ -1266,15 +1269,15 @@ Node *ref_flags8087(void)
     Symbol *sym;
     Node *ref;
 
-    if (opt_model == 5 || data_group_name == 0 || stricmp(data_group_name, "dgroup") != 0) {
+    if (opt_model == 5 || data_grp == 0 || stricmp(data_grp, "dgroup") != 0) {
         if (!flags8087_defined) {
-            flags8087_offset = seg_size[SEG_DATA];
+            cur_flags8087_offset = segment_lens[SEG_DATA];
             (*backend.begin_data_segment)();
             (*backend.define_symbol)(2);
             (*backend.begin_code_segment)();
         }
         ref = make_global_ref(type_int, &seg_symbol[SEG_DATA]);
-        ref->u.s.val = flags8087_offset;
+        ref->u.s.val = cur_flags8087_offset;
         ref->type = 0;
     } else {
         name = &intern_name("flags8087@", 0)->name;

@@ -1,0 +1,19 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/libdos/LSEEK.OBJ",
+"base": "3387:0008",
+"dgroup": "3420",
+"codeseg": "LSEEK_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 22,
+"loc": 1,
+"self": false,
+"target": "_errno",
+"disp": 0,
+"exe": "0000",
+"obj": "0000",
+"addr": "3387:001e"
+}
+]
+}

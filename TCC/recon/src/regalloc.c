@@ -3,6 +3,11 @@
 
 #include "tcc.h"
 
+/* _BSS 3420:5002-500B, laid out by TCC in identifier-hash order */
+unsigned lru_clock;                      /* 5002 */
+RegValue *regvalue_free;                 /* 5004 */
+RegValue *regvalue_list;                 /* 5008 */
+
 #define OPERAND_SEGREG(n) (((char *)(n))[4])   /* segment register of a memory operand */
 
 static void near spill_lru_register(void);
@@ -51,7 +56,7 @@ void regalloc_free_values(void)
         v->next = regvalue_free;
         regvalue_free = v;
     }
-    reg_lru_clock = 0;
+    lru_clock = 0;
     for (r = &reg_desc[1]; r->name != 0; r++)
         if (r->busy > 0) {
             r->busy = 0;
@@ -106,7 +111,7 @@ Node *get_reg(int pref, int mask, int kind)
         }
     }
     r->busy = 1;
-    r->lru = reg_lru_clock++;
+    r->lru = lru_clock++;
     r->value = new_reg_value(i);
     r->value->kind = kind;
     mark_reg_busy_tree(r->lo);
@@ -148,7 +153,7 @@ void reserve_reg(int reg)
     while (!reg_is_free_tree(r))
         spill_lru_register();
     r->busy = 1;
-    r->lru = reg_lru_clock++;
+    r->lru = lru_clock++;
     r->value = 0;
 }
 
@@ -234,7 +239,7 @@ Node *take_lo_half(Node *n)
     mark_reg_free_tree(r);
     r = r->lo;
     r->busy = 1;
-    r->lru = reg_lru_clock++;
+    r->lru = lru_clock++;
     r->value = new_reg_value(r - reg_desc);
     mark_reg_busy_tree(r->lo);
     mark_reg_busy_tree(r->hi);
@@ -250,7 +255,7 @@ Node *take_hi_half(Node *n)
     mark_reg_free_tree(r);
     r = r->hi;
     r->busy = 1;
-    r->lru = reg_lru_clock++;
+    r->lru = lru_clock++;
     r->value = new_reg_value(r - reg_desc);
     mark_reg_busy_tree(r->lo);
     mark_reg_busy_tree(r->hi);
