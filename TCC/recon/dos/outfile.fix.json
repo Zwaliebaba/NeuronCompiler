@@ -1,0 +1,328 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/OUTFILE.OBJ",
+"base": "2C33:000A",
+"codeseg": "OUTFILE_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 189,
+"loc": 3,
+"self": false,
+"target": "UNLINK",
+"disp": 0,
+"exe": "0100e523",
+"obj": "00000000",
+"addr": "2c33:00c7"
+},
+{
+"pos": 186,
+"loc": 1,
+"self": false,
+"target": "OUT_FILE_NAME",
+"disp": 0,
+"exe": "b474",
+"obj": "0000",
+"addr": "2c33:00c4"
+},
+{
+"pos": 182,
+"loc": 1,
+"self": false,
+"target": "OUT_FILE_NAME",
+"disp": 0,
+"exe": "b674",
+"obj": "0200",
+"addr": "2c33:00c0"
+},
+{
+"pos": 176,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:00ba"
+},
+{
+"pos": 170,
+"loc": 3,
+"self": false,
+"target": "_CLOSE",
+"disp": 0,
+"exe": "04006323",
+"obj": "00000000",
+"addr": "2c33:00b4"
+},
+{
+"pos": 167,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:00b1"
+},
+{
+"pos": 160,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:00aa"
+},
+{
+"pos": 153,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:00a3"
+},
+{
+"pos": 147,
+"loc": 3,
+"self": false,
+"target": "_CLOSE",
+"disp": 0,
+"exe": "04006323",
+"obj": "00000000",
+"addr": "2c33:009d"
+},
+{
+"pos": 144,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:009a"
+},
+{
+"pos": 136,
+"loc": 3,
+"self": false,
+"target": "_fatal",
+"disp": 0,
+"exe": "93008b10",
+"obj": "00000000",
+"addr": "2c33:0092"
+},
+{
+"pos": 125,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0087"
+},
+{
+"pos": 121,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0083"
+},
+{
+"pos": 115,
+"loc": 3,
+"self": false,
+"target": "_WRITE",
+"disp": 0,
+"exe": "0700e723",
+"obj": "00000000",
+"addr": "2c33:007d"
+},
+{
+"pos": 111,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0079"
+},
+{
+"pos": 108,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0076"
+},
+{
+"pos": 104,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0072"
+},
+{
+"pos": 100,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:006e"
+},
+{
+"pos": 92,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0066"
+},
+{
+"pos": 90,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0064"
+},
+{
+"pos": 82,
+"loc": 3,
+"self": false,
+"target": "_fatal",
+"disp": 0,
+"exe": "93008b10",
+"obj": "00000000",
+"addr": "2c33:005c"
+},
+{
+"pos": 68,
+"loc": 3,
+"self": false,
+"target": "_WRITE",
+"disp": 0,
+"exe": "0700e723",
+"obj": "00000000",
+"addr": "2c33:004e"
+},
+{
+"pos": 60,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0046"
+},
+{
+"pos": 56,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:0042"
+},
+{
+"pos": 50,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe72",
+"obj": "0002",
+"addr": "2c33:003c"
+},
+{
+"pos": 48,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:003a"
+},
+{
+"pos": 44,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0036"
+},
+{
+"pos": 38,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0030"
+},
+{
+"pos": 24,
+"loc": 1,
+"self": false,
+"target": "OUT_BUF",
+"disp": 0,
+"exe": "fe70",
+"obj": "0000",
+"addr": "2c33:0022"
+},
+{
+"pos": 22,
+"loc": 1,
+"self": false,
+"target": "OUT_PTR",
+"disp": 0,
+"exe": "2c75",
+"obj": "0000",
+"addr": "2c33:0020"
+},
+{
+"pos": 18,
+"loc": 1,
+"self": false,
+"target": "OUT_HANDLE",
+"disp": 0,
+"exe": "a049",
+"obj": "0000",
+"addr": "2c33:001c"
+},
+{
+"pos": 13,
+"loc": 3,
+"self": false,
+"target": "_CREAT",
+"disp": 0,
+"exe": "02006523",
+"obj": "00000000",
+"addr": "2c33:0017"
+}
+]
+}

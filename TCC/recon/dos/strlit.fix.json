@@ -1,0 +1,68 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/STRLIT.OBJ",
+"base": "207B:000D",
+"codeseg": "STRLIT_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 9,
+"loc": 1,
+"self": false,
+"target": "SEG_SIZE",
+"disp": 0,
+"exe": "5274",
+"obj": "0600",
+"addr": "207b:0016"
+},
+{
+"pos": 25,
+"loc": 1,
+"self": false,
+"target": "SEG_CUR_BLOCK",
+"disp": 0,
+"exe": "7674",
+"obj": "0c00",
+"addr": "207b:0026"
+},
+{
+"pos": 39,
+"loc": 1,
+"self": false,
+"target": "SEG_SIZE",
+"disp": 0,
+"exe": "5274",
+"obj": "0600",
+"addr": "207b:0034"
+},
+{
+"pos": 78,
+"loc": 1,
+"self": false,
+"target": "SEG_FIRST_BLOCK",
+"disp": 0,
+"exe": "6274",
+"obj": "0c00",
+"addr": "207b:005b"
+},
+{
+"pos": 154,
+"loc": 1,
+"self": false,
+"target": "SEG_SIZE",
+"disp": 0,
+"exe": "5274",
+"obj": "0600",
+"addr": "207b:00a7"
+},
+{
+"pos": 161,
+"loc": 1,
+"self": false,
+"target": "SEG_CUR_BLOCK",
+"disp": 0,
+"exe": "7674",
+"obj": "0c00",
+"addr": "207b:00ae"
+}
+]
+}

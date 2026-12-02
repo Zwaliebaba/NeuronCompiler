@@ -1,0 +1,138 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/IDENT.OBJ",
+"base": "2652:000B",
+"codeseg": "IDENT_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 332,
+"loc": 3,
+"self": false,
+"target": "STRCPY",
+"disp": 0,
+"exe": "0400d023",
+"obj": "00000000",
+"addr": "2652:0157"
+},
+{
+"pos": 259,
+"loc": 3,
+"self": false,
+"target": "XALLOC",
+"disp": 0,
+"exe": "fd027f0e",
+"obj": "00000000",
+"addr": "2652:010e"
+},
+{
+"pos": 250,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "2652:0105"
+},
+{
+"pos": 204,
+"loc": 3,
+"self": false,
+"target": "STRCMP",
+"disp": 0,
+"exe": "0300ce23",
+"obj": "00000000",
+"addr": "2652:00d7"
+},
+{
+"pos": 178,
+"loc": 1,
+"self": false,
+"target": "IDENT_HASH",
+"disp": 0,
+"exe": "fe60",
+"obj": "0000",
+"addr": "2652:00bd"
+},
+{
+"pos": 164,
+"loc": 3,
+"self": false,
+"target": "STRCPY",
+"disp": 0,
+"exe": "0400d023",
+"obj": "00000000",
+"addr": "2652:00af"
+},
+{
+"pos": 109,
+"loc": 1,
+"self": false,
+"target": "IDENT_HASH",
+"disp": 0,
+"exe": "fe60",
+"obj": "0000",
+"addr": "2652:0078"
+},
+{
+"pos": 105,
+"loc": 1,
+"self": false,
+"target": "IDENT_HASH",
+"disp": 0,
+"exe": "0061",
+"obj": "0200",
+"addr": "2652:0074"
+},
+{
+"pos": 87,
+"loc": 3,
+"self": false,
+"target": "XALLOC",
+"disp": 0,
+"exe": "fd027f0e",
+"obj": "00000000",
+"addr": "2652:0062"
+},
+{
+"pos": 78,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "2652:0059"
+},
+{
+"pos": 67,
+"loc": 1,
+"self": false,
+"target": "IDENT_HASH",
+"disp": 0,
+"exe": "0061",
+"obj": "0200",
+"addr": "2652:004e"
+},
+{
+"pos": 63,
+"loc": 1,
+"self": false,
+"target": "IDENT_HASH",
+"disp": 0,
+"exe": "fe60",
+"obj": "0000",
+"addr": "2652:004a"
+},
+{
+"pos": 14,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "2652:0019"
+}
+]
+}

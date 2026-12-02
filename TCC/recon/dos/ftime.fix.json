@@ -1,0 +1,18 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/FTIME.OBJ",
+"base": "1EDA:0001",
+"codeseg": "FTIME_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 21,
+"loc": 3,
+"self": false,
+"target": "FINDFIRST",
+"disp": 0,
+"exe": "02006d23",
+"obj": "00000000",
+"addr": "1eda:0016"
+}
+]
+}

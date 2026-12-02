@@ -1,0 +1,178 @@
+{
+"obj": "C:/Users/zwali/source/NeuronCompiler/TCC/recon/dos/MACRO.OBJ",
+"base": "24BC:0007",
+"codeseg": "MACRO_TEXT",
+"database": null,
+"fixups": [
+{
+"pos": 641,
+"loc": 1,
+"self": false,
+"target": "OPT_IDENT_LENGTH",
+"disp": 0,
+"exe": "0624",
+"obj": "0000",
+"addr": "24bc:0288"
+},
+{
+"pos": 548,
+"loc": 1,
+"self": false,
+"target": "TOKBUF_PTR",
+"disp": 0,
+"exe": "1c50",
+"obj": "0000",
+"addr": "24bc:022b"
+},
+{
+"pos": 486,
+"loc": 1,
+"self": false,
+"target": "CUR_IDENT",
+"disp": 0,
+"exe": "1e50",
+"obj": "0000",
+"addr": "24bc:01ed"
+},
+{
+"pos": 482,
+"loc": 1,
+"self": false,
+"target": "CUR_IDENT",
+"disp": 0,
+"exe": "2050",
+"obj": "0200",
+"addr": "24bc:01e9"
+},
+{
+"pos": 467,
+"loc": 3,
+"self": false,
+"target": "INTERN_NAME",
+"disp": 0,
+"exe": "0b005216",
+"obj": "00000000",
+"addr": "24bc:01da"
+},
+{
+"pos": 461,
+"loc": 1,
+"self": false,
+"target": "TOKBUF_PTR",
+"disp": 0,
+"exe": "1c50",
+"obj": "0000",
+"addr": "24bc:01d4"
+},
+{
+"pos": 407,
+"loc": 3,
+"self": false,
+"target": "INTERN_NAME",
+"disp": 0,
+"exe": "0b005216",
+"obj": "00000000",
+"addr": "24bc:019e"
+},
+{
+"pos": 384,
+"loc": 3,
+"self": false,
+"target": "EXPAND_BUILTIN_MACRO",
+"disp": 0,
+"exe": "f0019314",
+"obj": "00000000",
+"addr": "24bc:0187"
+},
+{
+"pos": 361,
+"loc": 3,
+"self": false,
+"target": "MEM_FREE",
+"disp": 0,
+"exe": "f4037f0e",
+"obj": "00000000",
+"addr": "24bc:0170"
+},
+{
+"pos": 298,
+"loc": 3,
+"self": false,
+"target": "INTERN_NAME",
+"disp": 0,
+"exe": "0b005216",
+"obj": "00000000",
+"addr": "24bc:0131"
+},
+{
+"pos": 206,
+"loc": 3,
+"self": false,
+"target": "STRCPY",
+"disp": 0,
+"exe": "0400d023",
+"obj": "00000000",
+"addr": "24bc:00d5"
+},
+{
+"pos": 184,
+"loc": 3,
+"self": false,
+"target": "MEM_ALLOC",
+"disp": 0,
+"exe": "af037f0e",
+"obj": "00000000",
+"addr": "24bc:00bf"
+},
+{
+"pos": 175,
+"loc": 3,
+"self": false,
+"target": "STRLEN",
+"disp": 0,
+"exe": "0e00de23",
+"obj": "00000000",
+"addr": "24bc:00b6"
+},
+{
+"pos": 151,
+"loc": 3,
+"self": false,
+"target": "_warning",
+"disp": 0,
+"exe": "5a018b10",
+"obj": "00000000",
+"addr": "24bc:009e"
+},
+{
+"pos": 123,
+"loc": 3,
+"self": false,
+"target": "MEM_FREE",
+"disp": 0,
+"exe": "f4037f0e",
+"obj": "00000000",
+"addr": "24bc:0082"
+},
+{
+"pos": 73,
+"loc": 3,
+"self": false,
+"target": "STRCMP",
+"disp": 0,
+"exe": "0300ce23",
+"obj": "00000000",
+"addr": "24bc:0050"
+},
+{
+"pos": 16,
+"loc": 3,
+"self": false,
+"target": "INTERN_NAME",
+"disp": 0,
+"exe": "0b005216",
+"obj": "00000000",
+"addr": "24bc:0017"
+}
+]
+}

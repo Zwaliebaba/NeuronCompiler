@@ -1,0 +1,8 @@
+==== OBJOUT
+Turbo C  Version 2.0  Copyright (c) 1987, 1988 Borland International
+objout.c:
+Warning objout.c 262: Parameter 'text' is never used in function obj_slot05_inline_text
+Warning objout.c 362: Parameter 'b' is never used in function obj_slot14_loop
+Warning objout.c 362: Parameter 'a' is never used in function obj_slot14_loop
+
+	Available memory 305472
