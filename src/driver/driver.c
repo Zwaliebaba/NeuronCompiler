@@ -274,15 +274,18 @@ int DriverMain(int _argc, const char* const* _argv)
     DiagFree(&diag);
     return 0;
   }
-  if (parsed && options.sourcePath == nullptr)
+  bool ok = parsed;
+  if (ok && options.sourcePath == nullptr)
   {
     DiagReport(&diag, nullptr, 0, 0, DiagIdNoSourceFile);
+    ok = false;
   }
-  if (parsed && options.sourcePath != nullptr && !options.compileOnly && !options.assemblyOnly)
+  if (ok && !options.compileOnly && !options.assemblyOnly)
   {
     DiagReport(&diag, nullptr, 0, 0, DiagIdLinkNotSupported);
+    ok = false;
   }
-  if (diag.errorCount != 0)
+  if (!ok || diag.errorCount != 0)
   {
     DiagFree(&diag);
     return 2;

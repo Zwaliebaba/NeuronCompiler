@@ -25,7 +25,7 @@ if not defined TARGET set "TARGET=build"
 set "IS_CLANG=0"
 echo "%CC%" | findstr /i "clang" >nul && set "IS_CLANG=1"
 if "%IS_CLANG%"=="1" (
-  set "CFLAGS=--target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter -D_CRT_SECURE_NO_WARNINGS -O1 %OPT%"
+  set "CFLAGS=--target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -O1 %OPT%"
 ) else (
   set "CFLAGS=/nologo /TC /std:clatest /W4 /WX /D_CRT_SECURE_NO_WARNINGS /O2 %OPT%"
 )
