@@ -142,8 +142,8 @@ jobs:
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           set "CC=C:\LLVM\bin\clang.exe"
           set "BUILD=build-clang"
-          build.cmd test || exit /b 1
-          build.cmd test-link || exit /b 1
+          call build.cmd test || exit /b 1
+          call build.cmd test-link || exit /b 1
           call tests\windows\accept.cmd
       - name: Clang ${{ env.LLVM_VERSION }} UBSan build and tests (trap mode)
         if: ${{ !cancelled() }}
@@ -153,7 +153,7 @@ jobs:
           set "CC=C:\LLVM\bin\clang.exe"
           set "BUILD=build-ubsan"
           set "OPT=-fsanitize=undefined -fsanitize-trap=undefined"
-          build.cmd test || exit /b 1
+          call build.cmd test || exit /b 1
           call tests\windows\accept.cmd
       - name: Upload acceptance outputs
         if: ${{ !cancelled() }}
