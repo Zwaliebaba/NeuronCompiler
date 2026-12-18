@@ -15,14 +15,58 @@ jobs:
       - name: Check compiler build inputs
         id: inputs
         run: |
-          files=$(git ls-files -- build.cmd src/ tests/ include/ runtime/)
+          if [ -n "$(git ls-files -- 'tests/nc_boot/*.c')" ]; then
+            echo "nc_boot=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nc_boot=false" >> "$GITHUB_OUTPUT"
+          fi
+          files=$(git ls-files -- build.cmd src/ tests/ include/ runtime/ ':!tests/nc_boot/' ':!tests/windows/nc_boot.cmd')
           if [ -z "$files" ]; then
             echo "No compiler or build files in this checkout. Skipping Windows builds." >> "$GITHUB_STEP_SUMMARY"
             echo "build=false" >> "$GITHUB_OUTPUT"
           else
-            git ls-files --error-unmatch build.cmd 'src/*.c' tests/windows/p0-accept.cmd
+            git ls-files --error-unmatch build.cmd 'src/*.c' tests/windows/accept.cmd
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
+
+  nc-boot:
+    needs: check
+    if: needs.check.outputs.nc_boot == 'true'
+    runs-on: windows-11-arm
+    env:
+      LLVM_VERSION: 18.1.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate Visual Studio 2026
+        shell: cmd
+        run: |
+          pushd "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer" || exit /b 1
+          set "VSDIR="
+          for /f "usebackq delims=" %%i in (`.\vswhere.exe -latest -products * -version "[18.0,19.0)" -property installationPath`) do set "VSDIR=%%i"
+          popd
+          if not defined VSDIR exit /b 1
+          echo Visual Studio: %VSDIR%
+          echo VSDIR=%VSDIR%>> "%GITHUB_ENV%"
+      - name: NC-Boot features under MSVC (R12)
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 >nul || exit /b 1
+          call tests\windows\nc_boot.cmd msvc
+      - name: Install LLVM ${{ env.LLVM_VERSION }} (Windows ARM64)
+        if: always()
+        shell: cmd
+        run: |
+          curl -fsSL -o llvm.exe https://github.com/llvm/llvm-project/releases/download/llvmorg-%LLVM_VERSION%/LLVM-%LLVM_VERSION%-woa64.exe || exit /b 1
+          start /wait "" llvm.exe /S /D=C:\LLVM || exit /b 1
+          del llvm.exe
+          C:\LLVM\bin\clang.exe --version | findstr /c:"%LLVM_VERSION%" || exit /b 1
+      - name: NC-Boot features under Clang ${{ env.LLVM_VERSION }} (R12, Q-34)
+        if: always()
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 >nul || exit /b 1
+          set "CC=C:\LLVM\bin\clang.exe"
+          call tests\windows\nc_boot.cmd clang
 
   windows-arm64:
     needs: check

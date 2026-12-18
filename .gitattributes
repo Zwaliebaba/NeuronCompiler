@@ -102,3 +102,10 @@
 # normalization pass can never corrupt one.
 *.rc            -text
 *.rc2           -text
+
+# Windows scripts and C sources: CRLF in the working tree (AGENTS.md §4).
+*.c             text eol=crlf
+*.def           text eol=crlf
+*.inc           text eol=crlf
+*.cmd           text eol=crlf
+*.bat           text eol=crlf
