@@ -1,0 +1,87 @@
+# 16 — Open questions and decision log
+
+Every engineering decision is recorded here under the next free `Q-` number, with its consequence and the documents it touched, in the same commit as the change that implements it (`AGENTS.md` §6). A question that cannot be settled yet goes into the *Open* table rather than into the code as an assumption. Numbers are never reused or renumbered.
+
+This checkout holds no earlier `Design/` documents. `AGENTS.md` cites Q-01, Q-02, Q-23, Q-28 and Q-29, so those numbers are taken, but their entries are not reproduced here because their text is not in this tree. New entries continue from Q-30.
+
+## Decided
+
+### Q-30 — Windows on Arm is the only build host; Clang and GCC no longer build `ncc`
+
+Decided by the owner on 2026-12-18. Amended by Q-34, which brings Clang back as a second compiler on Windows ARM64.
+
+**Question.** Should Clang ≥ 18 and GCC ≥ 13 remain portability compilers for the compiler's own sources, with Linux and macOS as development hosts?
+
+**Decision.** No.
+
+- MSVC builds Stage 1 and `ncc` builds Stages 2 and 3. No other C compiler builds any part of the tree, the tree checker included.
+- Windows on Arm is the only development and test host. The Linux and macOS hosts are withdrawn, and with them `make`, the GCC and sanitizer builds, `make check-windows` (Clang against the mingw-w64 headers) and the `linux` CI job.
+- `build.cmd` is the single build registry and entry point, with the targets `test`, `test-link`, `check-tree`, `check-format` and `tidy`. The Makefile is no longer a registry.
+- clang-format and clang-tidy stay as the format and naming gates at the Q-28 pin, 18.1.3, now taken from LLVM's Windows ARM64 release. `llvm-mc`, `lld-link`, `llvm-readobj`, `llvm-objdump`, `llvm-pdbutil` and `llvm-dlltool` stay as independent test cross-checks under R14. These are tools run against the tree and its output, not compilers of it.
+- `clang-cl /O2` is dropped from the generated-program speed comparison. MSVC `cl /O2` is the only baseline, which matches the success metric, the geometric mean of `ncc time / MSVC time`.
+
+**Consequences.**
+
+- R12 now defines NC-Boot as what MSVC and `ncc` accept. clang-tidy still parses every source with its own front end, though, so a construct it cannot parse fails `build.cmd tidy` even where MSVC accepts it. In practice NC-Boot remains bounded by clang-tidy 18.1.3's parser.
+- R15 loses its earliest check. Building the compiler with two further compilers on an LP64 host exposed reliance on host `long`, the signedness of plain `char` and the host `strtod`. The first evidence of host independence is now Stages 2 and 3 running the regression suite. Until then, R15 is held by review and targeted unit tests.
+- The compiler loses AddressSanitizer and UndefinedBehaviorSanitizer coverage (Q-31).
+- The POSIX half of the OS layer no longer has a host that builds it (Q-32).
+- clang-tidy's Windows pass reads the Windows SDK and UCRT headers instead of mingw-w64, so the Q-28 baseline no longer describes the configuration that runs (Q-33).
+- The `build.cmd` target names were chosen with this decision. `build.cmd` does not exist in this checkout, so the CI `windows-arm64` job is skipped until it lands.
+- `AGENTS.md` §8 is unchanged: it records the phase-0 conversion as it ran, on Linux with GCC and Clang.
+
+**Documents touched.** `AGENTS.md` §1 (enforcement), §2 (includes, build registry, test registration), §3 (stage table, build settings, commands, skips, acceptance, checkers, optimization goals), §4 (diagnostic pragmas), §5 (R12, R14, R15), §6 (checkers, CI policy) and §7 (checklist); `compiler_prompt.md`; `README.md`; `.github/workflows/ci.yml`. Three documents are absent from this checkout and must be brought in line when restored: `Design/README.md` (D-07, which `AGENTS.md` cited for a plain `cc -std=c2x` compile of every source), `Design/02-architecture.md` §2–§3 and `Design/13-self-hosting-bootstrap.md` §1 and §5.
+
+### Q-32 — The OS layer is Windows-only
+
+Decided by the owner on 2026-12-18. Raised by Q-30.
+
+**Question.** With Windows on Arm the only host (Q-30), nothing builds or tests the POSIX half of the OS layer. Does it stay, and does the planned split into `core/os_win32.c` and `core/os_posix.c` go ahead?
+
+**Decision.** No. The POSIX half is dropped and the split is cancelled. The OS layer is `src/core/os.c`, written for Windows only, with no `#if defined(_WIN32)` around it. It remains the only place that declares Win32 functions, and the compiler still does not include `windows.h`.
+
+**Consequences.** Code that no build compiles goes stale without anyone seeing it, so removing it is cheaper than keeping it correct. If a non-Windows host is ever wanted again, that is a new decision that reopens Q-30, not a matter of reviving this half. `src/core/os.c` is not in this checkout, so the code change lands with the sources.
+
+**Documents touched.** `AGENTS.md` §2 (platform headers). To be brought in line when restored: `Design/02-architecture.md` §2 and `Design/13-self-hosting-bootstrap.md` §5, which name the split.
+
+### Q-33 — clang-tidy runs against the Windows SDK headers and is gated from its first run
+
+Decided by the owner on 2026-12-18. Raised by Q-30.
+
+**Question.** The clang-tidy 18.1.3 pin and its one excluded check (Q-28) were measured on Linux against the mingw-w64 headers. Under Q-30, clang-tidy runs on Windows against the Windows SDK and UCRT headers, which parse differently and can produce different findings. How is the change of baseline handled?
+
+**Decision.** `build.cmd tidy` is a blocking gate from its first run against the Windows SDK and UCRT headers. The finding counts of that first run are recorded here as the new baseline, with the host, the SDK version and the command used. New findings are fixed in code (`AGENTS.md` §6). The check Q-28 excludes stays excluded unless that measurement shows a reason to change it, which would be a decision of its own.
+
+**Consequences.** There is no grace period: the first change that brings in sources must pass tidy as well as compile under MSVC. The mingw-w64 headers are no longer used anywhere.
+
+**Measurement.** Pending. No sources exist in this checkout yet. Fill this in from the first `windows-arm64` run that lints sources.
+
+**Documents touched.** `AGENTS.md` §6 (the `tidy` gate).
+
+### Q-34 — Clang returns as a second compiler of `ncc`, on Windows ARM64 only
+
+Decided by the owner on 2026-12-18. Amends Q-30 and settles the UBSan half of Q-31.
+
+**Question.** Q-30 left MSVC as the only compiler of the tree. Should Clang come back, and on which host?
+
+**Decision.** Clang returns as an independent second compiler of the same sources, on Windows on Arm only. Q-30's single host stands, and so do Q-32 and Q-33. GCC, the Linux and macOS hosts, the Makefile, `make check-windows` and `clang-cl /O2` as a speed baseline stay withdrawn.
+
+- The version is Clang 18.1.3, from the same LLVM Windows ARM64 release that supplies the format and lint gates, so there is one LLVM install and one pin (Q-28).
+- It compiles with `clang --target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter`, the warning set the portability builds used before Q-30, and links with `LINK.EXE`. `build.cmd` takes the compiler, output directory and extra flags from `CC`, `BUILD` and `OPT`, as the Makefile did. Clang builds go to `build-clang`.
+- A second Clang build adds `-fsanitize=undefined -fsanitize-trap=undefined` and goes to `build-ubsan`. Trap mode needs no sanitizer runtime, which matters because LLVM 18.1.3's Windows ARM64 package ships only the `builtins` and `profile` runtimes (checked by listing `LLVM-18.1.3-woa64.exe`).
+- Both Clang builds run the same unit, link, behavioral and ABI tests as the MSVC build. Neither is a bootstrap stage: Stage 1 is still MSVC alone (`AGENTS.md` §3).
+
+**Consequences.**
+
+- R12 again bounds NC-Boot by three compilers: MSVC, `ncc` and Clang 18. A construct one of them rejects is outside NC-Boot.
+- Clang catches reliance on MSVC behavior, such as extensions, warnings MSVC does not give, and differences in implementation-defined behavior between the two compilers. It does not restore Q-30's lost host-independence check. Both compilers target the same LLP64 Windows ARM64 data model, where `long` is 32 bits and plain `char` is signed, so a dependence on either still goes unnoticed until Stages 2 and 3.
+- A UBSan trap stops the process with no report, so the culprit is found in the debugger from the trapping instruction, not from a message.
+- ASan is still unavailable on Windows ARM64: MSVC's `/fsanitize=address` is x86 and x64 only, and LLVM 18.1.3 ships no ARM64 Windows runtime. Q-31 stays open for it.
+
+**Documents touched.** `AGENTS.md` §3 (build settings, commands), §5 (R12), §6 (CI policy) and §7 (checklist); `compiler_prompt.md`; `README.md`; `.github/workflows/ci.yml`. To be brought in line when restored: `Design/13-self-hosting-bootstrap.md` §1 (NC-Boot).
+
+## Open
+
+| Id | Question | Raised by | Blocks |
+|---|---|---|---|
+| Q-31 | What replaces AddressSanitizer for the compiler on Windows ARM64? UBSan is covered by Q-34's trap-mode Clang build. ASan is not: Microsoft's documentation for the Visual Studio 2026 toolset limits `/fsanitize=address` to x86 and x64, and LLVM 18.1.3's Windows ARM64 package has no ASan runtime. Check again whenever the Q-28 LLVM pin moves. Other candidates are an x64 MSVC ASan test leg or debug-only arena poisoning (a change to R13). | Q-30, Q-34 | Nothing yet. Until settled, memory-safety defects in the compiler surface later and less precisely. |

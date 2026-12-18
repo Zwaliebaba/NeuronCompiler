@@ -23,43 +23,59 @@ tail of the pipeline, driven by hand-built machine code rather than a front end:
 
 There is no C front end yet. That is phase 1.
 
-## Building and testing (Linux or macOS host)
+## Building and testing (Windows on Arm)
 
-Needs Clang ≥ 18 or GCC ≥ 13. The tests also use `llvm-mc`, `llvm-readobj`,
-`llvm-objdump`, `llvm-pdbutil`, `llvm-dlltool` and `lld-link`. Tests that
-need a missing tool are reported as skipped.
+Windows on Arm is the only build host. From an *ARM64 Native Tools Command
+Prompt for VS 2026*, `build.cmd` builds everything with MSVC. Clang 18.1.3 is a
+second compiler of the same sources, plain and with UBSan in trap mode. The
+tests also use `llvm-mc`, `llvm-readobj`, `llvm-objdump`, `llvm-pdbutil`, `llvm-dlltool`
+and `lld-link` from LLVM's Windows ARM64 release. Tests that need a missing
+tool are reported as skipped.
 
-```bash
-make
+```bat
+build.cmd
 ```
 
-```bash
-make test
+```bat
+build.cmd test
 ```
 
-```bash
-make test-link
+```bat
+build.cmd test-link
 ```
 
-`make test` runs the unit tests. These include encoding every instruction form
+`build.cmd test` runs the unit tests. These include encoding every instruction form
 and comparing the bytes with `llvm-mc`, and sweeping 38,016 frame shapes through
 the unwind verifier, with mutation tests that check it rejects broken code.
-`make check-windows` compiles every source for Windows ARM64 against the mingw-w64 headers.
-`make test-link` generates the demo objects and checks they are reproducible.
+`build.cmd test-link` generates the demo objects and checks they are reproducible.
 It then links the no-CRT program with `lld-link`, inspects the image, unwind data and
 PDB with LLVM's tools, and runs `ncc-uwcheck --strict` on the linked image.
 
+The Clang builds use separate output directories:
+
+```bat
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-clang
+build.cmd test
+```
+
+```bat
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-ubsan
+set OPT=-fsanitize=undefined -fsanitize-trap=undefined
+build.cmd test
+```
+
 ## Windows on Arm acceptance
 
-From an *ARM64 Native Tools Command Prompt for VS 2026*:
+From the same command prompt:
 
 ```bat
 tests\windows\p0-accept.cmd
 ```
 
-This builds the tools with `clang` via `build.cmd`, links both demo programs
+This builds the tools with MSVC via `build.cmd`, links both demo programs
 with `link.exe`, runs them and checks their output. It then cross-checks every
-function's unwind data against `RtlVirtualUnwind`. Instead of building on
-Windows, you can pass a directory containing `p0_nocrt.obj` and `p0_crt.obj`
-from a Linux build or the CI artifact. The objects are byte-identical on every
-host.
+function's unwind data against `RtlVirtualUnwind`. Instead of building first,
+you can pass a directory containing `p0_nocrt.obj` and `p0_crt.obj` from an
+earlier build or the CI artifact.
