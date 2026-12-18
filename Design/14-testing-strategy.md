@@ -26,6 +26,8 @@ LLVM 18.1.3's Windows ARM64 release ships no `llvm-mc` (Q-37). The encoder's gol
 
 **Diagnostics** are tested by text: the unit tests check the stable id, the position and the message.
 
+**The tree checker** (`build.cmd check-tree`) checks every tracked file, then checks itself: it is run on a scratch tree built from `tests/tree/`, with one defect per rule, and must report every rule's code. A gate that can pass while checking nothing is not a gate.
+
 **NC-Boot probes** (`tests/nc_boot/`, `tests/windows/nc_boot.cmd`) measure which language features the Stage 1 compiler and Clang accept (Q-35).
 
 ## 3. Rules

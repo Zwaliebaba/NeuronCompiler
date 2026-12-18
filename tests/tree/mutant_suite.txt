@@ -1,0 +1,5 @@
+/* A deliberately unregistered suite for the tree checker's self-test (build.cmd check-tree).
+ * build.cmd copies it to tests/unit/test_mutant.c in a scratch tree; CT007 must report it. */
+void TestMutant(void)
+{
+}

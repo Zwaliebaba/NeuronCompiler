@@ -1301,6 +1301,13 @@ int main(int argc, char** argv)
     pathCount++;
   }
 
+  if (pathCount == 0)
+  {
+    fprintf(stderr, "ncc-check-tree: %s lists no files\n", argv[1]);
+    free(listText);
+    return 2;
+  }
+
   CheckTreeState state;
   state.flagged = nullptr;
   state.flaggedCount = 0;
@@ -1317,7 +1324,7 @@ int main(int argc, char** argv)
   }
   CheckTreeCheckBuildRegistry(&state, paths, pathCount);
 
-  printf("ncc-check-tree: %zu findings in %zu files\n", state.findingCount, state.flaggedCount);
+  printf("ncc-check-tree: %zu files checked, %zu findings in %zu of them\n", pathCount, state.findingCount, state.flaggedCount);
 
   int status = 0;
   if (state.ioFailed)

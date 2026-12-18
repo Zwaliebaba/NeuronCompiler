@@ -88,6 +88,33 @@ exit /b 0
 call :build_tools || exit /b 1
 git ls-files > "%BUILD%\files.txt" || exit /b 1
 "%BUILD%\ncc-check-tree.exe" "%BUILD%\files.txt" || exit /b 1
+rem Self-test: a scratch tree with one defect per rule must fail with every rule's code.
+set "CHECKER=%CD%\%BUILD%\ncc-check-tree.exe"
+set "MUTANT=%CD%\%BUILD%\tree-mutant"
+if exist "%MUTANT%" rmdir /s /q "%MUTANT%"
+mkdir "%MUTANT%\src\New-Dir" "%MUTANT%\tests\unit" || exit /b 1
+copy /y build.cmd "%MUTANT%\build.cmd" >nul || exit /b 1
+copy /y tests\unit\test.h "%MUTANT%\tests\unit\test.h" >nul || exit /b 1
+copy /y tests\unit\test_main.c "%MUTANT%\tests\unit\test_main.c" >nul || exit /b 1
+copy /y tests\tree\mutant_source.txt "%MUTANT%\src\New-Dir\Bad-Name.c" >nul || exit /b 1
+copy /y tests\tree\mutant_suite.txt "%MUTANT%\tests\unit\test_mutant.c" >nul || exit /b 1
+(echo src/New-Dir/Bad-Name.c& echo tests/unit/test_mutant.c) > "%MUTANT%\files.txt"
+pushd "%MUTANT%"
+"%CHECKER%" files.txt > report.txt
+set "MUTANT_STATUS=!errorlevel!"
+popd
+type "%MUTANT%\report.txt"
+if not "!MUTANT_STATUS!"=="1" (
+  echo build.cmd: the tree checker's self-test exited with !MUTANT_STATUS!, expected 1 1>&2
+  exit /b 1
+)
+for %%c in (CT001 CT002 CT003 CT004 CT005 CT006 CT007) do (
+  findstr /c:"%%c" "%MUTANT%\report.txt" >nul || (
+    echo build.cmd: the tree checker's self-test found no %%c finding 1>&2
+    exit /b 1
+  )
+)
+echo build.cmd: tree check passed, and its self-test caught every rule
 exit /b 0
 
 :target_check_format

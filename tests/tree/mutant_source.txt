@@ -1,0 +1,13 @@
+/* A deliberately defective source for the tree checker's self-test (build.cmd check-tree).
+ * build.cmd copies it to src/New-Dir/Bad-Name.c in a scratch tree, outside the repository,
+ * and requires a finding from each rule: CT001 directory, CT002 file name, CT003 type affix,
+ * CT004 spelling, CT005 enumerator shape, CT006 build registry. */
+typedef struct CArena
+{
+  int colour;
+} CArena;
+
+typedef enum Shade
+{
+  RED
+} Shade;
