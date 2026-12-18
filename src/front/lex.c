@@ -19,13 +19,13 @@ typedef struct LexSpelling
 
 // clang-format off
 static const LexSpelling LEX_KEYWORDS[] = {
-#define LEX_KEYWORD(name, spelling, mode) {spelling, (u16)LexKindKw##name, (u8)(sizeof spelling - 1u), (u8)LexMode##mode},
+#define LEX_KEYWORD(name, spelling, mode) {spelling, (u16)LexKindKw##name, (u8)(sizeof(spelling) - 1u), (u8)LexMode##mode},
 #include "token.def"
 #undef LEX_KEYWORD
 };
 
 static const LexSpelling LEX_PUNCTS[] = {
-#define LEX_PUNCT(name, spelling) {spelling, (u16)LexKindPunct##name, (u8)(sizeof spelling - 1u), (u8)LexModeAll},
+#define LEX_PUNCT(name, spelling) {spelling, (u16)LexKindPunct##name, (u8)(sizeof(spelling) - 1u), (u8)LexModeAll},
 #include "token.def"
 #undef LEX_PUNCT
 };
@@ -236,23 +236,14 @@ static LexToken LexNumber(Lexer* _lexer, LexToken _token)
   for (;;)
   {
     u8 c = text[end];
-    if (IsIdentContinue(c) || c == '.')
-    {
-      end++;
-    }
-    else if (c == '\'' && IsIdentContinue(text[end + 1u]))
-    {
-      end++;
-    }
-    else if ((c == '+' || c == '-') && end > start &&
-             (text[end - 1u] == 'e' || text[end - 1u] == 'E' || text[end - 1u] == 'p' || text[end - 1u] == 'P'))
-    {
-      end++;
-    }
-    else
+    bool separator = c == '\'' && IsIdentContinue(text[end + 1u]);
+    bool exponentSign = (c == '+' || c == '-') && end > start &&
+                        (text[end - 1u] == 'e' || text[end - 1u] == 'E' || text[end - 1u] == 'p' || text[end - 1u] == 'P');
+    if (!IsIdentContinue(c) && c != '.' && !separator && !exponentSign)
     {
       break;
     }
+    end++;
   }
   _lexer->pos = end;
   _token.kind = (u16)LexKindNumber;

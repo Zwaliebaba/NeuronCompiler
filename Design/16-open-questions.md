@@ -94,6 +94,30 @@ Decided on 2026-12-18 by measurement, for the owner's review. Settles the open p
 
 **Documents touched.** `Design/13-self-hosting-bootstrap.md` §1; `tests/nc_boot/`; `tests/windows/nc_boot.cmd`; `.github/workflows/ci.yml` (the `nc-boot` job).
 
+### Q-36 — The first slice is an integer subset in one block, folded with the target's arithmetic
+
+Decided on 2026-12-18 for the owner's review. Settles the scope of milestone M1 ([15](15-roadmap.md)).
+
+**Question.** The first executable test needs only `Mix`. How much of C should the first slice accept, and how should constant folding treat operations whose result C leaves undefined?
+
+**Decision.** The first slice accepts the integer subset listed in [17](17-conformance-matrix.md): integer parameters and locals, every integer operator, casts, the comma operator and `return`, in a single block. That is enough to vary names, constants and the shape of expressions in further acceptance inputs (`tests/accept/ops.c`), which `compiler_prompt.md` asks for to rule out special-casing. `&&`, `||` and `?:` are lowered without branches, so an operand that would need short-circuiting, one with side effects, is rejected as NC2021 until control flow exists. Everything else is rejected with a stable diagnostic. Constant folding computes the result the ARM64 instruction would: `x / 0` is 0, `x % 0` is `x`, `INT_MIN / -1` is `INT_MIN`, and shift counts are taken modulo the width. C leaves these undefined; choosing the target's answer keeps `/Od` and `/O2` in agreement on a program that executes them, which makes differential testing across levels quieter, and costs nothing because a conforming program never observes it.
+
+**Consequences.** `/Od` and `/O2` select the same code until the optimizer exists (M9). Registers are limited to `x0`–`x15` with no spilling, reported as NC2030.
+
+**Documents touched.** `Design/03-front-end.md`, `05-ir.md`, `06-arm64-backend.md`, `15-roadmap.md`, `17-conformance-matrix.md`.
+
+### Q-37 — The listing differential uses `llvm-objdump`, because LLVM's Windows ARM64 release has no `llvm-mc`
+
+Decided on 2026-12-18 by inspection, for the owner's review. Amends how `AGENTS.md` §3 and R15 describe the encoding differential.
+
+**Question.** `AGENTS.md` names an instruction differential against `llvm-mc`. The LLVM 18.1.3 Windows ARM64 package that CI installs (Q-28) contains `llvm-objdump`, `llvm-readobj`, `lld-link` and `llvm-pdbutil`, but no `llvm-mc`. How is the encoder checked independently in CI?
+
+**Decision.** Two checks replace the one. The encoder's golden rows in `tests/unit/test_a64.c`, one or more per instruction form, are generated with `llvm-mc` 18 and `llvm-objdump` 18 on a development host and checked in; they record the assembler's bytes and the disassembler's text for each form. In CI, `build.cmd test-link` compiles every acceptance input with `/FA` and `ncc-listing-diff` compares the listing, instruction by instruction, with `llvm-objdump -d` of the object: offset, encoding word and normalized text. Building `llvm-mc` from source in CI was rejected as out of proportion to the gain.
+
+**Consequences.** A new instruction form needs a new golden row generated outside CI. A missing `llvm-objdump` in CI is a skip and therefore a CI defect (`AGENTS.md` §3).
+
+**Documents touched.** `Design/14-testing-strategy.md`; `AGENTS.md` §3 and R15; `build.cmd`; `src/tools/listing_diff.c`.
+
 ## Open
 
 | Id | Question | Raised by | Blocks |

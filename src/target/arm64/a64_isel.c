@@ -1,0 +1,550 @@
+/* a64_isel.c — instruction selection for one NIR block (Design/06 §3). */
+#include "a64.h"
+
+#include <string.h>
+
+typedef struct Isel
+{
+  const NirFunc* nir;
+  A64Func* func;
+  u32* vregs;      /* the virtual register holding each NIR value, or 0 */
+  u32* useCounts;  /* uses by live values */
+  bool* live;      /* the value contributes to the result */
+  u8* foldOperand; /* Add/Sub: 1 + the index of the operand whose multiply is folded in, or 0 */
+  bool* folded;    /* Mul: emitted as part of a madd/msub instead */
+} Isel;
+
+static const NirValue* IselValue(const Isel* _isel, u32 _value)
+{
+  return NirGet(_isel->nir, _value);
+}
+
+static bool IselIs64(const Isel* _isel, u32 _value)
+{
+  return IselValue(_isel, _value)->type == (u8)NirTypeI64;
+}
+
+static bool IselIsConst(const Isel* _isel, u32 _value)
+{
+  return IselValue(_isel, _value)->op == (u8)NirOpConst;
+}
+
+/* The constant's value, sign-extended from its type's width. */
+static i64 IselConstValue(const Isel* _isel, u32 _value)
+{
+  const NirValue* value = IselValue(_isel, _value);
+  return value->type == (u8)NirTypeI64 ? (i64)value->imm : (i64)(i32)(u32)value->imm;
+}
+
+static u32 IselNewVreg(Isel* _isel)
+{
+  return _isel->func->nextVreg++;
+}
+
+static A64Insn* IselEmit(Isel* _isel, A64Op _op, u32 _rd, u32 _rn, u32 _rm)
+{
+  A64Insn insn;
+  memset(&insn, 0, sizeof insn);
+  insn.op = (u16)_op;
+  insn.rd = _rd;
+  insn.rn = _rn;
+  insn.rm = _rm;
+  insn.ra = A64_REG_ZR;
+  VEC_PUSH(&_isel->func->insns, insn);
+  return &_isel->func->insns.items[_isel->func->insns.count - 1u];
+}
+
+static void IselEmitMovWide(Isel* _isel, A64Op _op, u32 _rd, u32 _imm16, u32 _hw)
+{
+  A64Insn* insn = IselEmit(_isel, _op, _rd, A64_REG_ZR, A64_REG_ZR);
+  insn->imm = _imm16;
+  insn->hw = (u8)_hw;
+}
+
+/* Builds a constant with movz or movn and the fewest movk (Design/06 §3). */
+static void IselMaterialize(Isel* _isel, u32 _rd, u64 _value, bool _is64)
+{
+  u32 chunkCount = _is64 ? 4u : 2u;
+  u32 chunks[4] = {0, 0, 0, 0};
+  u32 zeroCount = 0;
+  u32 onesCount = 0;
+  for (u32 i = 0; i < chunkCount; i++)
+  {
+    chunks[i] = (u32)(_value >> (16u * i)) & 0xFFFFu;
+    zeroCount += chunks[i] == 0 ? 1u : 0u;
+    onesCount += chunks[i] == 0xFFFFu ? 1u : 0u;
+  }
+  A64Op movz = _is64 ? A64OpMOVZXi : A64OpMOVZWi;
+  A64Op movn = _is64 ? A64OpMOVNXi : A64OpMOVNWi;
+  A64Op movk = _is64 ? A64OpMOVKXi : A64OpMOVKWi;
+  /* Prefer movz on a tie, as the assembler does: chunks that equal the background need no movk. */
+  bool useMovn = onesCount > zeroCount;
+  u32 background = useMovn ? 0xFFFFu : 0u;
+  bool first = true;
+  for (u32 i = 0; i < chunkCount; i++)
+  {
+    if (chunks[i] == background)
+    {
+      continue;
+    }
+    if (first)
+    {
+      if (useMovn)
+      {
+        IselEmitMovWide(_isel, movn, _rd, ~chunks[i] & 0xFFFFu, i);
+      }
+      else
+      {
+        IselEmitMovWide(_isel, movz, _rd, chunks[i], i);
+      }
+      first = false;
+    }
+    else
+    {
+      IselEmitMovWide(_isel, movk, _rd, chunks[i], i);
+    }
+  }
+  if (first)
+  {
+    /* Every chunk is the background: 0 or all ones. */
+    IselEmitMovWide(_isel, useMovn ? movn : movz, _rd, 0, 0);
+  }
+}
+
+/* The register holding `_value` for use as an operand. A constant is rematerialized at each use, or
+ * is the zero register if it is 0 and the operand position allows that. */
+static u32 IselUse(Isel* _isel, u32 _value, bool _allowZr)
+{
+  const NirValue* value = IselValue(_isel, _value);
+  if (value->op == (u8)NirOpConst)
+  {
+    if (value->imm == 0 && _allowZr)
+    {
+      return A64_REG_ZR;
+    }
+    u32 reg = IselNewVreg(_isel);
+    IselMaterialize(_isel, reg, value->imm, value->type == (u8)NirTypeI64);
+    return reg;
+  }
+  u32 reg = _isel->vregs[_value];
+  NC_ASSERT(reg >= A64_FIRST_VREG);
+  return reg;
+}
+
+static void IselEmitCopy(Isel* _isel, bool _is64, u32 _rd, u32 _rm)
+{
+  A64Insn* insn = IselEmit(_isel, _is64 ? A64OpORRXrs : A64OpORRWrs, _rd, A64_REG_ZR, _rm);
+  insn->flags = A64_FLAG_COPY;
+}
+
+static void IselEmitImm12(Isel* _isel, A64Op _op, u32 _rd, u32 _rn, u32 _imm12)
+{
+  A64Insn* insn = IselEmit(_isel, _op, _rd, _rn, A64_REG_ZR);
+  insn->imm = _imm12;
+}
+
+static void IselEmitBfm(Isel* _isel, A64Op _op, u32 _rd, u32 _rn, u32 _immr, u32 _imms)
+{
+  A64Insn* insn = IselEmit(_isel, _op, _rd, _rn, A64_REG_ZR);
+  insn->immr = (u8)_immr;
+  insn->imms = (u8)_imms;
+}
+
+static void IselEmitRrrr(Isel* _isel, A64Op _op, u32 _rd, u32 _rn, u32 _rm, u32 _ra)
+{
+  A64Insn* insn = IselEmit(_isel, _op, _rd, _rn, _rm);
+  insn->ra = _ra;
+}
+
+/* Marks the values that contribute to the result, counts their uses and picks the multiplies to fold. */
+static void IselAnalyze(Isel* _isel)
+{
+  const NirFunc* nir = _isel->nir;
+  u32 count = nir->values.count;
+  for (u32 i = count; i-- > 1u;)
+  {
+    const NirValue* value = &nir->values.items[i];
+    if (value->op == (u8)NirOpRet)
+    {
+      _isel->live[i] = true; /* the only operation with an effect in the first slice */
+    }
+    if (!_isel->live[i])
+    {
+      continue;
+    }
+    for (u32 k = 0; k < NIR_MAX_OPERANDS; k++)
+    {
+      u32 operand = value->operands[k];
+      if (operand != NIR_NONE)
+      {
+        _isel->live[operand] = true;
+        _isel->useCounts[operand]++;
+      }
+    }
+  }
+  for (u32 i = 1; i < count; i++)
+  {
+    const NirValue* value = &nir->values.items[i];
+    if (!_isel->live[i] || (value->op != (u8)NirOpAdd && value->op != (u8)NirOpSub))
+    {
+      continue;
+    }
+    for (u32 k = 0; k < 2u; k++)
+    {
+      if (value->op == (u8)NirOpSub && k == 0)
+      {
+        continue; /* msub computes ra - rn * rm: only a subtracted product folds */
+      }
+      u32 operand = value->operands[k];
+      if (nir->values.items[operand].op == (u8)NirOpMul && _isel->useCounts[operand] == 1u && !_isel->folded[operand])
+      {
+        _isel->foldOperand[i] = (u8)(k + 1u);
+        _isel->folded[operand] = true;
+        break;
+      }
+    }
+  }
+}
+
+/* add or sub with an immediate if the constant fits, in either sign; false otherwise. */
+static bool IselAddImmediate(Isel* _isel, bool _isSub, bool _is64, u32 _rd, u32 _left, u32 _right)
+{
+  if (!IselIsConst(_isel, _right) || IselIsConst(_isel, _left))
+  {
+    return false;
+  }
+  i64 constant = IselConstValue(_isel, _right);
+  if (_isSub)
+  {
+    constant = (i64)((u64)0 - (u64)constant);
+  }
+  A64Op add = _is64 ? A64OpADDXri : A64OpADDWri;
+  A64Op sub = _is64 ? A64OpSUBXri : A64OpSUBWri;
+  if (constant >= 0 && constant < 4096)
+  {
+    IselEmitImm12(_isel, add, _rd, IselUse(_isel, _left, false), (u32)constant);
+    return true;
+  }
+  if (constant < 0 && constant > -4096)
+  {
+    IselEmitImm12(_isel, sub, _rd, IselUse(_isel, _left, false), (u32)(0 - constant));
+    return true;
+  }
+  return false;
+}
+
+static void IselAddSub(Isel* _isel, u32 _index, u32 _rd)
+{
+  const NirValue* value = IselValue(_isel, _index);
+  bool is64 = value->type == (u8)NirTypeI64;
+  bool isSub = value->op == (u8)NirOpSub;
+  u32 left = value->operands[0];
+  u32 right = value->operands[1];
+  u8 fold = _isel->foldOperand[_index];
+  if (fold != 0)
+  {
+    u32 product = value->operands[fold - 1u];
+    u32 other = value->operands[2u - fold];
+    const NirValue* mul = IselValue(_isel, product);
+    u32 rn = IselUse(_isel, mul->operands[0], true);
+    u32 rm = IselUse(_isel, mul->operands[1], true);
+    u32 ra = IselUse(_isel, other, true);
+    A64Op op = isSub ? (is64 ? A64OpMSUBXrrr : A64OpMSUBWrrr) : (is64 ? A64OpMADDXrrr : A64OpMADDWrrr);
+    IselEmitRrrr(_isel, op, _rd, rn, rm, ra);
+    return;
+  }
+  if (!isSub && IselIsConst(_isel, left) && !IselIsConst(_isel, right))
+  {
+    u32 swapped = left;
+    left = right;
+    right = swapped;
+  }
+  if (IselAddImmediate(_isel, isSub, is64, _rd, left, right))
+  {
+    return;
+  }
+  A64Op op = isSub ? (is64 ? A64OpSUBXrs : A64OpSUBWrs) : (is64 ? A64OpADDXrs : A64OpADDWrs);
+  u32 rn = IselUse(_isel, left, true);
+  u32 rm = IselUse(_isel, right, true);
+  (void)IselEmit(_isel, op, _rd, rn, rm);
+}
+
+static A64Cond IselCond(NirCond _cond)
+{
+  // clang-format off
+  static const A64Cond CONDS[] = {A64CondEq, A64CondNe, A64CondLt, A64CondLe, A64CondGt, A64CondGe, A64CondLo, A64CondLs, A64CondHi, A64CondHs};
+  // clang-format on
+  NC_ASSERT((u32)_cond < (u32)NirCondCount);
+  return CONDS[_cond];
+}
+
+/* The condition that holds for (b, a) exactly when `_cond` holds for (a, b). */
+static NirCond IselSwapCond(NirCond _cond)
+{
+  // clang-format off
+  static const NirCond SWAPPED[] = {NirCondEq, NirCondNe, NirCondSgt, NirCondSge, NirCondSlt, NirCondSle, NirCondUgt, NirCondUge, NirCondUlt, NirCondUle};
+  // clang-format on
+  return SWAPPED[_cond];
+}
+
+/* cmp left, right: with an immediate if right is a constant in 0..4095. */
+static void IselCompare(Isel* _isel, u32 _left, u32 _right)
+{
+  bool is64 = IselIs64(_isel, _left);
+  if (IselIsConst(_isel, _right) && !IselIsConst(_isel, _left))
+  {
+    u64 constant = IselValue(_isel, _right)->imm;
+    if (constant < 4096u)
+    {
+      IselEmitImm12(_isel, is64 ? A64OpSUBSXri : A64OpSUBSWri, A64_REG_ZR, IselUse(_isel, _left, false), (u32)constant);
+      return;
+    }
+  }
+  u32 rn = IselUse(_isel, _left, true);
+  u32 rm = IselUse(_isel, _right, true);
+  (void)IselEmit(_isel, is64 ? A64OpSUBSXrs : A64OpSUBSWrs, A64_REG_ZR, rn, rm);
+}
+
+static void IselShift(Isel* _isel, const NirValue* _value, u32 _rd)
+{
+  bool is64 = _value->type == (u8)NirTypeI64;
+  u32 bitWidth = is64 ? 64u : 32u;
+  NirOp op = (NirOp)_value->op;
+  u32 left = _value->operands[0];
+  u32 right = _value->operands[1];
+  if (IselIsConst(_isel, right))
+  {
+    /* The register forms use the count modulo the width; the immediate forms match them. */
+    u32 shift = (u32)IselValue(_isel, right)->imm & (bitWidth - 1u);
+    u32 rn = IselUse(_isel, left, true);
+    if (op == NirOpShl)
+    {
+      IselEmitBfm(_isel, is64 ? A64OpUBFMXri : A64OpUBFMWri, _rd, rn, (bitWidth - shift) & (bitWidth - 1u), bitWidth - 1u - shift);
+    }
+    else
+    {
+      A64Op bfm = op == NirOpAShr ? (is64 ? A64OpSBFMXri : A64OpSBFMWri) : (is64 ? A64OpUBFMXri : A64OpUBFMWri);
+      IselEmitBfm(_isel, bfm, _rd, rn, shift, bitWidth - 1u);
+    }
+    return;
+  }
+  A64Op shiftOp = A64OpLSLVWr;
+  if (op == NirOpShl)
+  {
+    shiftOp = is64 ? A64OpLSLVXr : A64OpLSLVWr;
+  }
+  else if (op == NirOpLShr)
+  {
+    shiftOp = is64 ? A64OpLSRVXr : A64OpLSRVWr;
+  }
+  else
+  {
+    shiftOp = is64 ? A64OpASRVXr : A64OpASRVWr;
+  }
+  u32 rn = IselUse(_isel, left, true);
+  u32 rm = IselUse(_isel, right, true);
+  (void)IselEmit(_isel, shiftOp, _rd, rn, rm);
+}
+
+static void IselExtend(Isel* _isel, const NirValue* _value, u32 _rd)
+{
+  u32 fromBits = (u32)_value->imm;
+  bool toX = _value->type == (u8)NirTypeI64;
+  u32 operand = _value->operands[0];
+  u32 rn = IselUse(_isel, operand, true);
+  if (_value->op == (u8)NirOpSExt)
+  {
+    if (fromBits == NirTypeBitWidth((NirType)_value->type))
+    {
+      IselEmitCopy(_isel, toX, _rd, rn);
+    }
+    else
+    {
+      IselEmitBfm(_isel, toX ? A64OpSBFMXri : A64OpSBFMWri, _rd, rn, 0, fromBits - 1u);
+    }
+    return;
+  }
+  if (fromBits == 32u && toX)
+  {
+    (void)IselEmit(_isel, A64OpORRWrs, _rd, A64_REG_ZR, rn); /* mov wd, wn clears bits 32–63: not a copy */
+  }
+  else if (fromBits == 64u || (fromBits == 32u && !toX))
+  {
+    IselEmitCopy(_isel, toX, _rd, rn);
+  }
+  else if (fromBits > 32u)
+  {
+    IselEmitBfm(_isel, A64OpUBFMXri, _rd, rn, 0, fromBits - 1u);
+  }
+  else
+  {
+    /* A W-form result also clears bits 32–63, so it serves an I64 result too. */
+    IselEmitBfm(_isel, A64OpUBFMWri, _rd, rn, 0, fromBits - 1u);
+  }
+}
+
+static void IselValueInsns(Isel* _isel, u32 _index)
+{
+  const NirValue* value = IselValue(_isel, _index);
+  NirOp op = (NirOp)value->op;
+  bool is64 = value->type == (u8)NirTypeI64;
+  if (op == NirOpConst)
+  {
+    return; /* materialized at each use */
+  }
+  u32 rd = 0;
+  if (op != NirOpRet)
+  {
+    rd = IselNewVreg(_isel);
+    _isel->vregs[_index] = rd;
+  }
+  u32 a = value->operands[0];
+  u32 b = value->operands[1];
+  switch (op)
+  {
+  case NirOpParam:
+  {
+    u32 index = (u32)value->imm;
+    if (index < 8u)
+    {
+      IselEmitCopy(_isel, is64, rd, index); /* arrives in x0–x7 */
+    }
+    else
+    {
+      /* The caller's outgoing area, at [sp] on entry: the first slice never moves sp (Design/06 §3). */
+      u32 offsetBytes = 8u * (index - 8u);
+      A64Insn* insn = IselEmit(_isel, is64 ? A64OpLDRXui : A64OpLDRWui, rd, A64_REG_ZR, A64_REG_ZR);
+      insn->imm = offsetBytes / (is64 ? 8u : 4u);
+    }
+    break;
+  }
+  case NirOpAdd:
+  case NirOpSub:
+    IselAddSub(_isel, _index, rd);
+    break;
+  case NirOpMul:
+  {
+    u32 rn = IselUse(_isel, a, true);
+    u32 rm = IselUse(_isel, b, true);
+    IselEmitRrrr(_isel, is64 ? A64OpMADDXrrr : A64OpMADDWrrr, rd, rn, rm, A64_REG_ZR);
+    break;
+  }
+  case NirOpUDiv:
+  case NirOpSDiv:
+  {
+    u32 rn = IselUse(_isel, a, true);
+    u32 rm = IselUse(_isel, b, true);
+    A64Op div = op == NirOpUDiv ? (is64 ? A64OpUDIVXr : A64OpUDIVWr) : (is64 ? A64OpSDIVXr : A64OpSDIVWr);
+    (void)IselEmit(_isel, div, rd, rn, rm);
+    break;
+  }
+  case NirOpURem:
+  case NirOpSRem:
+  {
+    u32 rn = IselUse(_isel, a, true);
+    u32 rm = IselUse(_isel, b, true);
+    u32 quotient = IselNewVreg(_isel);
+    A64Op div = op == NirOpURem ? (is64 ? A64OpUDIVXr : A64OpUDIVWr) : (is64 ? A64OpSDIVXr : A64OpSDIVWr);
+    (void)IselEmit(_isel, div, quotient, rn, rm);
+    IselEmitRrrr(_isel, is64 ? A64OpMSUBXrrr : A64OpMSUBWrrr, rd, quotient, rm, rn);
+    break;
+  }
+  case NirOpAnd:
+  case NirOpOr:
+  case NirOpXor:
+  {
+    A64Op logical = A64OpANDWrs;
+    if (op == NirOpAnd)
+    {
+      logical = is64 ? A64OpANDXrs : A64OpANDWrs;
+    }
+    else if (op == NirOpOr)
+    {
+      logical = is64 ? A64OpORRXrs : A64OpORRWrs;
+    }
+    else
+    {
+      logical = is64 ? A64OpEORXrs : A64OpEORWrs;
+    }
+    u32 rn = IselUse(_isel, a, true);
+    u32 rm = IselUse(_isel, b, true);
+    (void)IselEmit(_isel, logical, rd, rn, rm);
+    break;
+  }
+  case NirOpShl:
+  case NirOpLShr:
+  case NirOpAShr:
+    IselShift(_isel, value, rd);
+    break;
+  case NirOpNeg:
+    (void)IselEmit(_isel, is64 ? A64OpSUBXrs : A64OpSUBWrs, rd, A64_REG_ZR, IselUse(_isel, a, true));
+    break;
+  case NirOpNot:
+    (void)IselEmit(_isel, is64 ? A64OpORNXrs : A64OpORNWrs, rd, A64_REG_ZR, IselUse(_isel, a, true));
+    break;
+  case NirOpCmp:
+  {
+    NirCond cond = (NirCond)value->cond;
+    if (IselIsConst(_isel, a) && !IselIsConst(_isel, b))
+    {
+      u32 swapped = a;
+      a = b;
+      b = swapped;
+      cond = IselSwapCond(cond);
+    }
+    IselCompare(_isel, a, b);
+    A64Insn* set = IselEmit(_isel, A64OpCSINCWr, rd, A64_REG_ZR, A64_REG_ZR); /* cset rd, cond */
+    set->cond = (u8)((u32)IselCond(cond) ^ 1u);
+    break;
+  }
+  case NirOpSelect:
+  {
+    u32 condition = IselUse(_isel, a, false);
+    IselEmitImm12(_isel, IselIs64(_isel, a) ? A64OpSUBSXri : A64OpSUBSWri, A64_REG_ZR, condition, 0);
+    u32 rn = IselUse(_isel, b, true);
+    u32 rm = IselUse(_isel, value->operands[2], true);
+    A64Insn* select = IselEmit(_isel, is64 ? A64OpCSELXr : A64OpCSELWr, rd, rn, rm);
+    select->cond = (u8)A64CondNe;
+    break;
+  }
+  case NirOpSExt:
+  case NirOpZExt:
+    IselExtend(_isel, value, rd);
+    break;
+  case NirOpTrunc:
+    IselEmitCopy(_isel, false, rd, IselUse(_isel, a, true));
+    break;
+  case NirOpRet:
+    if (a != NIR_NONE)
+    {
+      IselEmitCopy(_isel, IselIs64(_isel, a), 0, IselUse(_isel, a, true)); /* the result goes in x0 */
+    }
+    (void)IselEmit(_isel, A64OpRET, A64_REG_ZR, A64_REG_ZR, A64_REG_ZR);
+    break;
+  default:
+    NC_ASSERT(false);
+    break;
+  }
+}
+
+void A64Select(const NirFunc* _nir, Arena* _arena, A64Func* _func)
+{
+  u32 count = _nir->values.count;
+  Isel isel;
+  memset(&isel, 0, sizeof isel);
+  isel.nir = _nir;
+  isel.func = _func;
+  isel.vregs = ARENA_NEW_ARRAY(_arena, u32, count);
+  isel.useCounts = ARENA_NEW_ARRAY(_arena, u32, count);
+  isel.live = ARENA_NEW_ARRAY(_arena, bool, count);
+  isel.foldOperand = ARENA_NEW_ARRAY(_arena, u8, count);
+  isel.folded = ARENA_NEW_ARRAY(_arena, bool, count);
+  IselAnalyze(&isel);
+  for (u32 i = 1; i < count; i++)
+  {
+    if (isel.live[i] && !isel.folded[i])
+    {
+      IselValueInsns(&isel, i);
+    }
+  }
+}

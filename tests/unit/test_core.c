@@ -22,9 +22,9 @@ static void TestCoreArena(void)
   TEST_CHECK(zeroed);
   u8* aligned = (u8*)ArenaAlloc(&arena, 1, 16);
   TEST_EQ((uintptr_t)aligned % 16u, 0);
-  u8* large = (u8*)ArenaAlloc(&arena, 3u * ARENA_CHUNK_BYTES, 8);
+  u8* large = (u8*)ArenaAlloc(&arena, (size_t)3u * ARENA_CHUNK_BYTES, 8);
   TEST_CHECK(large != nullptr);
-  large[3u * ARENA_CHUNK_BYTES - 1u] = 7;
+  large[(size_t)3u * ARENA_CHUNK_BYTES - 1u] = 7;
   char* copy = ArenaStrndup(&arena, "Mix and more", 3);
   TEST_EQ_TEXT(copy, "Mix");
   ArenaRelease(&arena);

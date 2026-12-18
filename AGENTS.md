@@ -78,7 +78,7 @@ clang-tidy can require a case but cannot see a banned affix, so the repository c
 
 **R6 — Units belong in names; types do not.** `sizeBytes`, `alignBytes`, `offsetBytes`, `frameBytes`, `sizeWords`, `accessSizeLog2`, `bitWidth` are encouraged. A back end is a machine for converting between units — byte offsets, 4-byte instruction words, immediates scaled by the access size, unwind codes that count in 8- or 16-byte steps, branch ranges in words — and confusing two of them is a real defect class that the compiler cannot catch for you and that a test only catches at the boundary. A field called `sz` that holds the log2 of an access size is the case this rule exists for. Never encode the type: no `pArena`, `uCount`, `szName`.
 
-**R7 — Files and directories are lowercase.** `.c` and `.h`, named for the module they hold, in `snake_case`: `arena.c`, `a64_enc.c`, `os.h`. Two more kinds exist, both from Design/02 §3: **`.def`** for an X-macro table (`arm64.def`) and **`.inc`** for an include-with-parameters template (`core/hmap.inc`). Nothing else — no `.cpp`, `.hpp` or `.inl`; this tree is C. The rule is lowercase rather than PascalCase because the tree is built on case-insensitive Windows and case-sensitive Linux: an include whose case does not match the file compiles on one host and fails on the other, and an all-lowercase tree makes that mistake impossible to write. Executables are `ncc` and `ncc-<tool>` (`ncc-test`, `ncc-uwcheck`).
+**R7 — Files and directories are lowercase.** `.c` and `.h`, named for the module they hold, in `snake_case`: `arena.c`, `a64_enc.c`, `os.h`. Two more kinds exist, both from Design/02 §3: **`.def`** for an X-macro table (`arm64.def`) and **`.inc`** for an include-with-parameters template (`core/hmap.inc`). Nothing else — no `.cpp`, `.hpp` or `.inl`; this tree is C. The rule is lowercase rather than PascalCase because the tree is built on case-insensitive Windows and case-sensitive Linux: an include whose case does not match the file compiles on one host and fails on the other, and an all-lowercase tree makes that mistake impossible to write. Executables are `ncc` and `ncc-<tool>` (`ncc-test`, `ncc-check-tree`).
 
 **R8 — Struct and union fields are plain `camelCase`, with no `m_`.** In the C++ trees `m_` marks encapsulated class state and a public aggregate's fields go unprefixed. C has no access control, so every field is the second kind. Encapsulation in C is an *opaque* struct — declared in the `.h`, defined in the `.c`, like `ArenaChunk` — and its fields are `camelCase` too. A record whose layout is fixed by a format (a COFF symbol, a CodeView record) names its fields for the meaning; the specification's spelling goes in a comment.
 
@@ -215,14 +215,14 @@ Use these commands as the corresponding build and test entry points become avail
 
 ```bat
 rem From an ARM64 Native Tools Command Prompt for VS 2026, at the repository root.
-rem Build build\ncc-test.exe, build\p0demo.exe and build\ncc-uwcheck.exe.
+rem Build build\ncc.exe, build\ncc-test.exe and the tools in src\tools.
 build.cmd
-rem Unit tests, including the llvm-mc encoding differential.
+rem Unit tests, including the encoder's llvm-mc goldens (Q-37).
 build.cmd test
-rem lld-link, LLVM's readers and ncc-uwcheck --strict on the linked image.
+rem LLVM's readers, the listing differential against llvm-objdump, lld-link and native runs.
 build.cmd test-link
-rem LINK.EXE, native runs and RtlVirtualUnwind on every function.
-tests\windows\p0-accept.cmd
+rem The first executable test verbatim, then every tests\accept pair: LINK.EXE and native runs at /Od and /O2.
+tests\windows\accept.cmd
 ```
 
 ```bat
@@ -237,9 +237,9 @@ set OPT=-fsanitize=undefined -fsanitize-trap=undefined
 build.cmd test
 ```
 
-**Report every skipped test.** Read the output even when the process exits successfully. For example, a missing `llvm-mc` can skip the encoding differential, and `build.cmd test-link` can report `link test SKIPPED`. In an active build job, a skip caused by a missing required tool is a CI defect. The source-free checkout exception in §6 applies only to entire build jobs.
+**Report every skipped test.** Read the output even when the process exits successfully. For example, a missing `llvm-objdump` or `lld-link` makes `build.cmd test-link` report `link test SKIPPED`. In an active build job, a skip caused by a missing required tool is a CI defect. The source-free checkout exception in §6 applies only to entire build jobs.
 
-**Windows acceptance requires native execution.** For changes to object emission, relocations, unwind data, CodeView or generated code, run `build.cmd test-link` and `tests/windows/p0-accept.cmd` on Windows on Arm. The latter links with `LINK.EXE`, runs the programs and checks every function against `RtlVirtualUnwind`. Use `lld-link`, LLVM readers and our unwinder as independent cross-checks. Report which checks ran locally. On a PR, report whether the `windows-arm64` job ran and passed on its head.
+**Windows acceptance requires native execution.** For changes to object emission, relocations, unwind data, CodeView or generated code, run `build.cmd test-link` and `tests/windows/accept.cmd` on Windows on Arm. The latter links with `LINK.EXE` and runs the programs; once functions have frames it also checks every function against `RtlVirtualUnwind` (Design/14). Use `lld-link`, LLVM readers and our unwinder as independent cross-checks. Report which checks ran locally. On a PR, report whether the `windows-arm64` job ran and passed on its head.
 
 **Run the checkers before you push** (§6): `build.cmd check-format`, `build.cmd tidy`, `build.cmd check-tree`. The first two need LLVM 18.1.3 and refuse to run under another version.
 
@@ -282,7 +282,7 @@ Exclude `_BitInt`, `auto` inference, VLAs, `alloca`, `#embed`, `_Complex`, `_Flo
 
 **R15 — Preserve target behavior across hosts and builds.** Emit data in a defined order, keep host pointer values out of output and sort keys, and use per-function counters for temporary names. Set the COFF `TimeDateStamp` to zero or a content hash and honor `SOURCE_DATE_EPOCH` for `__DATE__` and `__TIME__`.
 
-Judge generated code by the required C behavior, object format and Windows ABI (§3). Byte identity of objects, executables or listings is never a bootstrap or optimization requirement. Keep exact checks for specified encodings and format fields, including the instruction differential against `llvm-mc`.
+Judge generated code by the required C behavior, object format and Windows ABI (§3). Byte identity of objects, executables or listings is never a bootstrap or optimization requirement. Keep exact checks for specified encodings and format fields, including the encoder's `llvm-mc` goldens and the listing differential against `llvm-objdump` (Q-37).
 
 **R16 — References are handles** (Design/02 §3). IR values, blocks, MIR instructions and virtual registers are 32-bit indices into per-function arrays, not pointers, so that side tables are plain vectors indexed by id and printing is deterministic. AST nodes may be pointers, because the AST is immutable after sema.
 
@@ -312,7 +312,7 @@ A gate that fires is a defect in the code, not in the gate: fix the code. Moving
 
 **CI policy.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes and pull requests. The `check` job checks Markdown and workflow whitespace and inspects the tracked build inputs. When the checkout contains no compiler tree or build files, it records the reason in the job summary and skips the native builds. A green result in that state covers repository checks only. A partial build tree must surface missing inputs. Never use `continue-on-error` to hide a failing check.
 
-- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`, then builds and tests with Clang, plain and with UBSan in trap mode (Q-34). The phase-0 acceptance script links the demos with `LINK.EXE`, runs them, checks their output and verifies unwind data with `RtlVirtualUnwind`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from phase-0 acceptance.
+- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`, then builds and tests with Clang, plain and with UBSan in trap mode (Q-34). The acceptance script, `tests/windows/accept.cmd`, runs the first executable test verbatim and every `tests/accept` pair at `/Od` and `/O2`, linked with `LINK.EXE` and run natively, for the MSVC, Clang and UBSan builds of `ncc`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from acceptance.
 
 **Commits and PRs.** Branch off `main`; small, focused commits with an imperative subject describing the change, not the process. One change per PR. CI must be green. Never commit build output.
 

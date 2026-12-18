@@ -560,7 +560,7 @@ static AstExpr* ParsePostfix(Parser* _parser)
           AstExpr** grown = ARENA_NEW_ARRAY(_parser->arena, AstExpr*, capacity);
           if (call->argCount != 0)
           {
-            memcpy(grown, call->args, sizeof(AstExpr*) * (size_t)call->argCount);
+            memcpy((void*)grown, (const void*)call->args, sizeof(AstExpr*) * (size_t)call->argCount);
           }
           call->args = grown;
         }

@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# NeuronCompiler: these source directories match the Visual Studio rules above.
+!/src/obj/
+!/src/target/arm64/

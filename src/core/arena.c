@@ -37,9 +37,10 @@ void* ArenaAlloc(Arena* _arena, size_t _sizeBytes, size_t _alignBytes)
 {
   NC_ASSERT(_alignBytes != 0 && (_alignBytes & (_alignBytes - 1)) == 0 && _alignBytes <= ARENA_HEADER_BYTES);
   size_t sizeBytes = _sizeBytes == 0 ? 1 : _sizeBytes;
-  uintptr_t cur = (uintptr_t)_arena->cur;
-  uintptr_t aligned = (cur + (_alignBytes - 1)) & ~(uintptr_t)(_alignBytes - 1);
-  if (_arena->cur == nullptr || aligned + sizeBytes > (uintptr_t)_arena->end)
+  /* Pad by offset rather than by converting an integer back to a pointer. */
+  size_t misalignBytes = (size_t)((uintptr_t)_arena->cur & (uintptr_t)(_alignBytes - 1));
+  size_t padBytes = misalignBytes == 0 ? 0 : _alignBytes - misalignBytes;
+  if (_arena->cur == nullptr || sizeBytes + padBytes > (size_t)(_arena->end - _arena->cur))
   {
     size_t chunkBytes = ARENA_CHUNK_BYTES;
     if (sizeBytes + ARENA_HEADER_BYTES > chunkBytes)
@@ -53,9 +54,9 @@ void* ArenaAlloc(Arena* _arena, size_t _sizeBytes, size_t _alignBytes)
     _arena->cur = (u8*)chunk + ARENA_HEADER_BYTES;
     _arena->end = (u8*)chunk + chunkBytes;
     _arena->bytesReserved += chunkBytes;
-    aligned = (uintptr_t)_arena->cur;
+    padBytes = 0; /* a chunk's payload starts ARENA_HEADER_BYTES-aligned */
   }
-  u8* block = (u8*)aligned;
+  u8* block = _arena->cur + padBytes;
   _arena->cur = block + sizeBytes;
   memset(block, 0, sizeBytes);
   return block;

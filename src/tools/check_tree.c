@@ -331,7 +331,8 @@ static void CheckTreeMarkFlagged(CheckTreeState* _state, const char* _path)
       return;
     }
   }
-  _state->flagged = CheckTreeGrow(_state->flagged, &_state->flaggedCapacity, sizeof(const char*), _state->flaggedCount + 1);
+  _state->flagged =
+    (const char**)CheckTreeGrow((void*)_state->flagged, &_state->flaggedCapacity, sizeof(const char*), _state->flaggedCount + 1);
   _state->flagged[_state->flaggedCount] = _path;
   _state->flaggedCount++;
 }
@@ -1295,7 +1296,7 @@ int main(int argc, char** argv)
       continue;
     }
     listText[start + length] = '\0';
-    paths = CheckTreeGrow(paths, &pathCapacity, sizeof(const char*), pathCount + 1);
+    paths = (const char**)CheckTreeGrow((void*)paths, &pathCapacity, sizeof(const char*), pathCount + 1);
     paths[pathCount] = listText + start;
     pathCount++;
   }
@@ -1327,10 +1328,10 @@ int main(int argc, char** argv)
   {
     status = 1;
   }
-  free(state.flagged);
+  free((void*)state.flagged);
   free(state.testHeader);
   free(state.testMain);
-  free(paths);
+  free((void*)paths);
   free(listText);
   return status;
 }
