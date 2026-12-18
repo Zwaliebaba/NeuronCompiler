@@ -175,7 +175,7 @@ Follow [Design/02-architecture.md](Design/02-architecture.md) §2. Place each co
 
 **Includes are quoted and relative to the including file** — `#include "../../core/arena.h"` — and there are no `-I` flags anywhere. That is what lets every source compile with a plain `cl.exe /TC /c file.c` and the language and warning switches from `build.cmd` (D-07), and what lets clang-tidy run with no project-specific switches. Do not add an include directory.
 
-**Platform headers appear only in the OS layer** (Design/13 §1, §5). The compiler does not include `windows.h` at all: the OS layer declares the few `kernel32` functions it needs itself. Today that layer is `src/core/os.c`, with its `_WIN32` half behind `#if defined(_WIN32)`; the design names the eventual split `core/os_win32.c` and `core/os_posix.c`. The one sanctioned exception is a test tool that exists to compare against the operating system — `src/tools/uwcheck.c` includes `windows.h` to call `RtlVirtualUnwind` — and it says so in a comment. The compiler proper never takes that exception.
+**Platform headers appear only in the OS layer** (Design/13 §1, §5). The compiler does not include `windows.h` at all: the OS layer declares the few `kernel32` functions it needs itself. That layer is `src/core/os.c`, written for Windows only with no `#if defined(_WIN32)` (Q-32). The one sanctioned exception is a test tool that exists to compare against the operating system — `src/tools/uwcheck.c` includes `windows.h` to call `RtlVirtualUnwind` — and it says so in a comment. The compiler proper never takes that exception.
 
 **A table lives in exactly one `.def` file** (Design/02 §3, D-07). Instruction encodings, IR opcodes, intrinsic signatures, diagnostics, CodeView record kinds and keywords are each an X-macro table, expanded wherever the table is needed — the enum, the name array, the encoder, the printer, the test. A fact written down in two places drifts. A `.def` is aligned into columns by hand and is not run through clang-format.
 
@@ -209,7 +209,7 @@ Stages 2 and 3 must handle preprocessing, compilation, optimization and object e
 
 ### Build settings
 
-Windows on Arm is the only development and test host. MSVC builds Stage 1 and `ncc` builds Stages 2 and 3; no other C compiler builds any part of the tree. `build.cmd` is the single build registry and entry point. Keep its source coverage, NC-Boot and warning policy in MSVC's native options. The UCRT permits `_CRT_SECURE_NO_WARNINGS` for the ISO functions used here. Do not lower the language standard, disable warnings as errors or suppress a diagnostic to make a build pass.
+Windows on Arm is the only development and test host. MSVC builds Stage 1 and `ncc` builds Stages 2 and 3. Clang 18.1.3, from the same LLVM Windows ARM64 release as the gates, is an independent second compiler of the same sources (Q-34): `clang --target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter`, linked with `LINK.EXE`, plus a build that adds `-fsanitize=undefined -fsanitize-trap=undefined`. Both run the same unit, link, behavioral and ABI tests as the MSVC build. Neither is a bootstrap stage. `build.cmd` is the single build registry and entry point, and takes the compiler, output directory and extra flags from `CC`, `BUILD` and `OPT`. Keep its source coverage, NC-Boot and warning policy aligned across MSVC and Clang in each compiler's native options. The UCRT permits `_CRT_SECURE_NO_WARNINGS` for the ISO functions used here. Do not lower the language standard, disable warnings as errors or suppress a diagnostic to make a build pass.
 
 Use these commands as the corresponding build and test entry points become available.
 
@@ -223,6 +223,18 @@ rem lld-link, LLVM's readers and ncc-uwcheck --strict on the linked image.
 build.cmd test-link
 rem LINK.EXE, native runs and RtlVirtualUnwind on every function.
 tests\windows\p0-accept.cmd
+```
+
+```bat
+rem Clang and UBSan builds use separate output directories (Q-34). Run each in its own command prompt.
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-clang
+build.cmd test
+
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-ubsan
+set OPT=-fsanitize=undefined -fsanitize-trap=undefined
+build.cmd test
 ```
 
 **Report every skipped test.** Read the output even when the process exits successfully. For example, a missing `llvm-mc` can skip the encoding differential, and `build.cmd test-link` can report `link test SKIPPED`. In an active build job, a skip caused by a missing required tool is a CI defect. The source-free checkout exception in §6 applies only to entire build jobs.
@@ -258,7 +270,7 @@ tests\windows\p0-accept.cmd
 
 These are conformance rules with a design source. Each cites it; if the design changes, the rule changes with it.
 
-**R12 — Compiler sources are NC-Boot** ([Design/13](Design/13-self-hosting-bootstrap.md) §1). Use the subset of C23 that Visual Studio 2026’s MSVC C compiler and `ncc` itself can compile. Verify features with the installed MSVC toolset in C mode. Start with portable C17. The NC-Boot additions are `bool`, `nullptr`, `static_assert`, `alignas`/`alignof`, `typeof`, standard attributes, fixed-underlying-type enums, `{}` initializers, `#elifdef` and `__VA_OPT__` where supported. Treat examples in §1 as naming and layout guidance subject to this rule.
+**R12 — Compiler sources are NC-Boot** ([Design/13](Design/13-self-hosting-bootstrap.md) §1). Use the subset of C23 that Visual Studio 2026’s MSVC C compiler, `ncc` itself and Clang 18 (§3, Q-34) can compile. Verify features with the installed MSVC toolset in C mode. Start with portable C17. The NC-Boot additions are `bool`, `nullptr`, `static_assert`, `alignas`/`alignof`, `typeof`, standard attributes, fixed-underlying-type enums, `{}` initializers, `#elifdef` and `__VA_OPT__` where supported. Treat examples in §1 as naming and layout guidance subject to this rule.
 
 Exclude `_BitInt`, `auto` inference, VLAs, `alloca`, `#embed`, `_Complex`, `_Float16`, `[[unsequenced]]`, `[[reproducible]]`, `constexpr` objects and `long` from compiler sources. Confine compiler extensions to the shims in `core/compiler.h`. The implementation subset does not limit the language features accepted in user programs. `libncrt` (`runtime/`) and the shipped headers (`include/`) follow the target ABI.
 
@@ -293,14 +305,14 @@ Judge generated code by the required C behavior, object format and Windows ABI (
 **The checkers.** Three gates, each a `build.cmd` target, so that no tool beyond the ones CI already installs is needed:
 
 - `build.cmd check-format` — `clang-format --dry-run --Werror` over every tracked `.c` and `.h`, pinned to clang-format 18.1.3 from LLVM's Windows ARM64 release.
-- `build.cmd tidy` — clang-tidy over every `.c` under `src/` and `tests/` for Windows ARM64 against the Windows SDK and UCRT headers, pinned to clang-tidy 18.1.3 (Q-28). clang-tidy parses the sources with its own front end, so a construct it cannot parse fails this gate even where MSVC accepts it.
+- `build.cmd tidy` — clang-tidy over every `.c` under `src/` and `tests/` for Windows ARM64 against the Windows SDK and UCRT headers, pinned to clang-tidy 18.1.3 (Q-28) and gated from its first run (Q-33). clang-tidy parses the sources with its own front end, so a construct it cannot parse fails this gate even where MSVC accepts it.
 - `build.cmd check-tree` — R2's banned affixes, R7's file and directory names, R11's spelling families, the enumerator shape, and the two registries in §2 (a source directory missing from `build.cmd` or a test entry point missing from `test_main.c`). Build the checker in `src/tools` with MSVC so D-07 holds for the checker too.
 
 A gate that fires is a defect in the code, not in the gate: fix the code. Moving the LLVM pin is a change of its own, with the tree re-measured under the new version (Q-28).
 
 **CI policy.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes and pull requests. The `check` job checks Markdown and workflow whitespace and inspects the tracked build inputs. When the checkout contains no compiler tree or build files, it records the reason in the job summary and skips the native builds. A green result in that state covers repository checks only. A partial build tree must surface missing inputs. Never use `continue-on-error` to hide a failing check.
 
-- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`. The phase-0 acceptance script links the demos with `LINK.EXE`, runs them, checks their output and verifies unwind data with `RtlVirtualUnwind`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from phase-0 acceptance.
+- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`, then builds and tests with Clang, plain and with UBSan in trap mode (Q-34). The phase-0 acceptance script links the demos with `LINK.EXE`, runs them, checks their output and verifies unwind data with `RtlVirtualUnwind`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from phase-0 acceptance.
 
 **Commits and PRs.** Branch off `main`; small, focused commits with an imperative subject describing the change, not the process. One change per PR. CI must be green. Never commit build output.
 
@@ -311,12 +323,12 @@ A gate that fires is a defect in the code, not in the gate: fix the code. Moving
 - [ ] Naming conforms to §1 — `PascalCase` functions led by their module, `_` on parameters, `g_` on globals, `UPPER_CASE` constants, `PascalCase` enumerators of named enums, no `I`/`C`/`Base`/`_t` affixes, lowercase file names.
 - [ ] Only the lines the task required were changed; no reformatting, no drive-by fixes.
 - [ ] A new source directory is in `build.cmd`; a new test entry point is in `test.h` **and** `test_main.c`'s table.
-- [ ] Language and warning settings remain in force for MSVC and `ncc`. No diagnostic was suppressed to make a build pass.
+- [ ] Language and warning settings remain in force for MSVC, Clang and `ncc`. No diagnostic was suppressed to make a build pass.
 - [ ] The code is NC-Boot (R12), and no platform header appears outside the OS layer.
 - [ ] No new third-party dependency (R14). Target behavior and ABI remain correct across hosts and builds (R15).
 - [ ] The checkers pass: `build.cmd check-format`, `build.cmd tidy`, `build.cmd check-tree`.
 - [ ] Report the Visual Studio 2026 Stage 1 build and self-hosted Stage 2 and 3 test results for every applicable configuration, including skips.
-- [ ] For optimization work, report generated program speed and compiler speed separately (§3).
+- [ ] Report the Clang and Clang UBSan builds and tests separately. For optimization work, report generated program speed and compiler speed separately (§3).
 - [ ] If it touches object emission, unwind, CodeView or generated code: `build.cmd test-link` was run, and the report says whether Windows acceptance was.
 - [ ] `Design/` is updated in the same commit if the change *was* a decision.
 - [ ] Your report states plainly what you verified, on which host and compilers, what you assumed, and any rule here you had to bend.

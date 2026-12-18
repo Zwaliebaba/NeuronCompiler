@@ -26,8 +26,9 @@ There is no C front end yet. That is phase 1.
 ## Building and testing (Windows on Arm)
 
 Windows on Arm is the only build host. From an *ARM64 Native Tools Command
-Prompt for VS 2026*, `build.cmd` builds everything with MSVC. The tests also
-use `llvm-mc`, `llvm-readobj`, `llvm-objdump`, `llvm-pdbutil`, `llvm-dlltool`
+Prompt for VS 2026*, `build.cmd` builds everything with MSVC. Clang 18.1.3 is a
+second compiler of the same sources, plain and with UBSan in trap mode. The
+tests also use `llvm-mc`, `llvm-readobj`, `llvm-objdump`, `llvm-pdbutil`, `llvm-dlltool`
 and `lld-link` from LLVM's Windows ARM64 release. Tests that need a missing
 tool are reported as skipped.
 
@@ -49,6 +50,21 @@ the unwind verifier, with mutation tests that check it rejects broken code.
 `build.cmd test-link` generates the demo objects and checks they are reproducible.
 It then links the no-CRT program with `lld-link`, inspects the image, unwind data and
 PDB with LLVM's tools, and runs `ncc-uwcheck --strict` on the linked image.
+
+The Clang builds use separate output directories:
+
+```bat
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-clang
+build.cmd test
+```
+
+```bat
+set CC=C:\LLVM\bin\clang.exe
+set BUILD=build-ubsan
+set OPT=-fsanitize=undefined -fsanitize-trap=undefined
+build.cmd test
+```
 
 ## Windows on Arm acceptance
 

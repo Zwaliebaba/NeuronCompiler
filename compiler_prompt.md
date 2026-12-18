@@ -12,7 +12,7 @@ Start implementing the earliest missing component now. Keep the first executable
 
 ## Language and implementation
 
-- Write the compiler in the subset of NC-Boot that both Visual Studio 2026's MSVC C compiler and `ncc` can compile. Verify the required language features with the installed MSVC toolset. Keep the compiler and its build free of third-party dependencies. Implement preprocessing, compilation, optimization, encoding and object emission in `ncc` itself.
+- Write the compiler in the subset of NC-Boot that both Visual Studio 2026's MSVC C compiler and `ncc` can compile. Verify the required language features with the installed MSVC toolset. Keep a Clang 18 build on Windows ARM64 in `-std=c2x` mode with the prescribed warnings, and a second one with UBSan in trap mode, as separate portability checks. Keep the compiler and its build free of third-party dependencies. Implement preprocessing, compilation, optimization, encoding and object emission in `ncc` itself.
 - Support C23 and a distinct experimental `/std:c2y` input mode. Pin that mode to [WG14 N3998](https://www.open-std.org/JTC1/SC22/WG14/www/docs/n3998.pdf). Record the draft revision in the documentation and version output. Review [WG14 updates](https://www.open-std.org/JTC1/SC22/WG14/www/projects.html) explicitly before changing the pin. Reserve a final C29 conformance claim for the published standard and verified coverage.
 - Maintain a clause-by-clause matrix for language, headers and runtime support. Mark each entry with its status and tests. Keep Microsoft extensions distinguishable from ISO features. For an early draft-specific test, implement `_Countof` per N3998 §6.5.4.5. Check that `_Countof(int[3][7])` yields 3, reject pointer operands, and test the distinction from strict C23.
 - Implement source tracking, lexing, macro expansion and includes, parsing, semantic checks, target-aware constant evaluation and a typed AST. Lower to a verified, typed SSA intermediate representation, then to machine instructions. Keep front-end types out of the optimizer and AST nodes out of the back end. For invalid input or unsupported features, issue a stable MSVC-style diagnostic, return failure and leave no partial object.
@@ -86,6 +86,6 @@ ret
 
 ## Verification and handoff
 
-Complete the conformance matrix and report the bootstrap results for each configuration. Differentially test well-defined C programs across optimization levels and reference compilers. Keep minimized regressions.
+Complete the conformance matrix and report the bootstrap results for each configuration. Differentially test well-defined C programs across optimization levels and reference compilers. Run the same behavioral and ABI tests on the Clang-built and UBSan-built copies of `ncc`. Keep minimized regressions.
 
 Keep `build.cmd`, test registries and CI synchronized. Run the build, unit, link, formatting, lint and tree checks in `AGENTS.md`. Use LLVM tools for independent checks. Require a real `LINK.EXE` link and native Windows ARM64 execution before claiming Windows acceptance. Report the component implemented, exact reproduction commands, host and tool versions, passed, failed and skipped tests, remaining language gaps and the next unmet criterion.

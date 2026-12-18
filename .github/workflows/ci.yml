@@ -49,6 +49,7 @@ jobs:
           start /wait "" llvm.exe /S /D=C:\LLVM || exit /b 1
           del llvm.exe
           echo C:\LLVM\bin>> "%GITHUB_PATH%"
+          C:\LLVM\bin\clang.exe --version | findstr /c:"%LLVM_VERSION%" || exit /b 1
       - name: Build (MSVC)
         shell: cmd
         run: |
@@ -79,6 +80,22 @@ jobs:
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd tidy
+      - name: Clang ${{ env.LLVM_VERSION }} build and tests
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
+          set "CC=C:\LLVM\bin\clang.exe"
+          set "BUILD=build-clang"
+          build.cmd test || exit /b 1
+          build.cmd test-link
+      - name: Clang ${{ env.LLVM_VERSION }} UBSan build and tests (trap mode)
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
+          set "CC=C:\LLVM\bin\clang.exe"
+          set "BUILD=build-ubsan"
+          set "OPT=-fsanitize=undefined -fsanitize-trap=undefined"
+          build.cmd test
       - name: Visual Studio 2026 ARM64 acceptance (MSVC, link.exe, RtlVirtualUnwind)
         shell: cmd
         run: |
