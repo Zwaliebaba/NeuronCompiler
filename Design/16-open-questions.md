@@ -80,6 +80,20 @@ Decided by the owner on 2026-12-18. Amends Q-30 and settles the UBSan half of Q-
 
 **Documents touched.** `AGENTS.md` §3 (build settings, commands), §5 (R12), §6 (CI policy) and §7 (checklist); `compiler_prompt.md`; `README.md`; `.github/workflows/ci.yml`. To be brought in line when restored: `Design/13-self-hosting-bootstrap.md` §1 (NC-Boot).
 
+### Q-35 — The NC-Boot subset, as measured
+
+Decided on 2026-12-18 by measurement, for the owner's review. Settles the open part of `AGENTS.md` R12.
+
+**Question.** R12 lists the C23 additions NC-Boot may use "where supported". Which of them do the Stage 1 compiler and Clang 18.1.3 actually accept?
+
+**Measurement.** `tests/windows/nc_boot.cmd` compiles one probe per feature with warnings as errors, in the `nc-boot` CI job on `windows-11-arm`. MSVC 19.52.37032 (Visual Studio 2026 Enterprise, `/std:clatest`, `__STDC_VERSION__` 202312L) and Clang 18.1.3 were measured on 2026-12-18. Clang accepted every probe. MSVC accepted `static_assert` with and without a message, `typeof`, `[[nodiscard]]`, `[[noreturn]]`, `[[maybe_unused]]`, `[[fallthrough]]`, the empty initializer `{}`, `#elifdef`/`#elifndef`, `__VA_OPT__` and binary literals with digit separators. It rejected the keywords `bool`/`true`/`false`, `nullptr`, `alignas` and `alignof` (C2061, C2065), enumerations with a fixed underlying type (C2059), `[[deprecated]]` (C5030, not recognized) and unnamed parameters in a definition (C2055).
+
+**Decision.** NC-Boot is portable C17 plus the features MSVC accepted above, except binary literals and digit separators, which R12 does not list. Where MSVC lacks the C23 keyword, NC-Boot uses a spelling both compilers accept: `bool`, `true` and `false` from `<stdbool.h>`; `alignas` and `alignof` from `<stdalign.h>`; and `nullptr` from a shim in `core/compiler.h` that defines it for MSVC only. Enumerations are plain, and a field whose size matters stores the enumerator in a `u8` or `u16`. `[[deprecated]]` and unnamed parameters are not used.
+
+**Consequences.** `AGENTS.md` §1's worked example, which declares `enum ArenaLifetime : u8`, is naming guidance and not NC-Boot (R12 already says so). `ncc` itself must accept these spellings in Stage 2, which C23 requires anyway. The probes for rejected features stay in the tree, marked informational, so that a newer MSVC that accepts them shows up in the log; moving a feature into NC-Boot is a decision of its own.
+
+**Documents touched.** `Design/13-self-hosting-bootstrap.md` §1; `tests/nc_boot/`; `tests/windows/nc_boot.cmd`; `.github/workflows/ci.yml` (the `nc-boot` job).
+
 ## Open
 
 | Id | Question | Raised by | Blocks |

@@ -1,0 +1,29 @@
+/* nir.def — NIR operations (Design/05 §2). One row each.
+ *
+ *   NIR_OP(name,   operands, spelling)
+ *
+ * `operands` is the number of value operands; Ret's one operand may be 0 (none) in a void function. */
+
+NIR_OP(Param,  0, "param")
+NIR_OP(Const,  0, "const")
+NIR_OP(Add,    2, "add")
+NIR_OP(Sub,    2, "sub")
+NIR_OP(Mul,    2, "mul")
+NIR_OP(UDiv,   2, "udiv")
+NIR_OP(SDiv,   2, "sdiv")
+NIR_OP(URem,   2, "urem")
+NIR_OP(SRem,   2, "srem")
+NIR_OP(And,    2, "and")
+NIR_OP(Or,     2, "or")
+NIR_OP(Xor,    2, "xor")
+NIR_OP(Shl,    2, "shl")
+NIR_OP(LShr,   2, "lshr")
+NIR_OP(AShr,   2, "ashr")
+NIR_OP(Neg,    1, "neg")
+NIR_OP(Not,    1, "not")
+NIR_OP(Cmp,    2, "cmp")
+NIR_OP(Select, 3, "select")
+NIR_OP(SExt,   1, "sext")
+NIR_OP(ZExt,   1, "zext")
+NIR_OP(Trunc,  1, "trunc")
+NIR_OP(Ret,    1, "ret")

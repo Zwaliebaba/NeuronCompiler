@@ -105,53 +105,62 @@ jobs:
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd test
-      - name: Link test (lld-link, LLVM readers, ncc-uwcheck)
+      - name: Link test (llvm-readobj, listing against llvm-objdump, lld-link)
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd test-link
+      - name: Visual Studio 2026 ARM64 acceptance (ncc built by MSVC, cl.exe, LINK.EXE, native runs)
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
+          where cl.exe || exit /b 1
+          where link.exe || exit /b 1
+          call tests\windows\accept.cmd
       - name: Tree check (R2, R7, R11, enumerator shape, build and test registries)
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd check-tree
       - name: Format check (clang-format ${{ env.LLVM_VERSION }})
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd check-format
       - name: Lint (clang-tidy ${{ env.LLVM_VERSION }}, Windows ARM64)
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           build.cmd tidy
       - name: Clang ${{ env.LLVM_VERSION }} build and tests
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           set "CC=C:\LLVM\bin\clang.exe"
           set "BUILD=build-clang"
           build.cmd test || exit /b 1
-          build.cmd test-link
+          build.cmd test-link || exit /b 1
+          call tests\windows\accept.cmd
       - name: Clang ${{ env.LLVM_VERSION }} UBSan build and tests (trap mode)
+        if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
           set "CC=C:\LLVM\bin\clang.exe"
           set "BUILD=build-ubsan"
           set "OPT=-fsanitize=undefined -fsanitize-trap=undefined"
-          build.cmd test
-      - name: Visual Studio 2026 ARM64 acceptance (MSVC, link.exe, RtlVirtualUnwind)
-        shell: cmd
-        run: |
-          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
-          set "CC=cl.exe"
-          where cl.exe || exit /b 1
-          where link.exe || exit /b 1
-          call tests\windows\p0-accept.cmd || exit /b 1
+          build.cmd test || exit /b 1
+          call tests\windows\accept.cmd
       - name: Upload acceptance outputs
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: p0-windows-arm64
-          path: build/p0win/
+          name: accept-windows-arm64
+          path: |
+            build/accept/
+            build/link/
+          if-no-files-found: ignore

@@ -1,4 +1,4 @@
-/* NC-Boot probe (R12): standard attributes. */
+/* NC-Boot probe (R12): the standard attributes NC-Boot allows. [[deprecated]] is probed separately (Q-35). */
 #include <stdlib.h>
 
 [[nodiscard]] int NcBootNodiscard(int _value)
@@ -9,11 +9,6 @@
 [[noreturn]] void NcBootNoreturn(void)
 {
   abort();
-}
-
-[[deprecated("probe only")]] int NcBootDeprecated(void)
-{
-  return 0;
 }
 
 int NcBootFallthrough(int _value, [[maybe_unused]] int _unused)

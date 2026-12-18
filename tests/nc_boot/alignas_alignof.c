@@ -1,4 +1,4 @@
-/* NC-Boot probe (R12): `alignas` and `alignof` as C23 keywords, with no header. */
+/* NC-Boot probe (informational): `alignas` and `alignof` as C23 keywords, with no header. MSVC 19.52 rejects them (Q-35); NC-Boot spells them through <stdalign.h>. */
 typedef struct NcBootAligned
 {
   alignas(16) unsigned char bytes[16];
