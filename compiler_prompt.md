@@ -88,4 +88,4 @@ ret
 
 Complete the conformance matrix and report the bootstrap results for each configuration. Differentially test well-defined C programs across optimization levels and reference compilers. Keep minimized regressions.
 
-Keep `Makefile`, `build.cmd`, test registries and CI synchronized. Run the build, unit, link, Windows target, formatting, lint and tree checks in `AGENTS.md`. Use LLVM tools for independent checks. Require a real `LINK.EXE` link and native Windows ARM64 execution before claiming Windows acceptance. Report the component implemented, exact reproduction commands, host and tool versions, passed, failed and skipped tests, remaining language gaps and the next unmet criterion.
+Keep `build.cmd`, test registries and CI synchronized. Run the build, unit, link, formatting, lint and tree checks in `AGENTS.md`. Use LLVM tools for independent checks. Require a real `LINK.EXE` link and native Windows ARM64 execution before claiming Windows acceptance. Report the component implemented, exact reproduction commands, host and tool versions, passed, failed and skipped tests, remaining language gaps and the next unmet criterion.
