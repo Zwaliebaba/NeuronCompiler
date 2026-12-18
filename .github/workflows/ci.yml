@@ -7,6 +7,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       build: ${{ steps.inputs.outputs.build }}
+      nc_boot: ${{ steps.inputs.outputs.nc_boot }}
     steps:
       - uses: actions/checkout@v4
       - name: Check documentation and workflow whitespace
