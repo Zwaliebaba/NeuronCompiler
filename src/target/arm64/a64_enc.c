@@ -33,6 +33,7 @@ void A64FuncInit(A64Func* _func)
 void A64FuncFree(A64Func* _func)
 {
   VEC_FREE(&_func->insns);
+  VEC_FREE(&_func->labels);
 }
 
 A64Form A64FormOf(A64Op _op)
@@ -83,6 +84,18 @@ u32 A64Encode(const A64Insn* _insn)
     break;
   case A64FormCall:
     break; /* imm26 is zero: the IMAGE_REL_ARM64_BRANCH26 relocation supplies the offset */
+  case A64FormBranch:
+    NC_ASSERT(NcFitsSigned((i32)_insn->imm, 26));
+    word |= _insn->imm & 0x3FFFFFFu;
+    break;
+  case A64FormCondBranch:
+    NC_ASSERT(NcFitsSigned((i32)_insn->imm, 19) && _insn->cond <= (u8)A64CondNv);
+    word |= (_insn->imm & 0x7FFFFu) << 5 | (u32)_insn->cond;
+    break;
+  case A64FormCmpBranch:
+    NC_ASSERT(NcFitsSigned((i32)_insn->imm, 19));
+    word |= (_insn->imm & 0x7FFFFu) << 5 | A64Reg(_insn->rn);
+    break;
   case A64FormCsel:
     NC_ASSERT(_insn->cond <= (u8)A64CondNv);
     word |= A64Reg(_insn->rm) << 16 | (u32)_insn->cond << 12 | A64Reg(_insn->rn) << 5 | A64Reg(_insn->rd);

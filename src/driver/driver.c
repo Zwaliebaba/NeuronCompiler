@@ -162,8 +162,14 @@ static void DriverListFunction(Buf* _listing, const char* _name, bool _isStatic,
     BufFormat(_listing, "\t.globl\t%s\n", _name);
   }
   BufFormat(_listing, "\t.p2align\t2\n%s:\n", _name);
+  u32 nextLabel = 0;
   for (u32 i = 0; i < _func->insns.count; i++)
   {
+    while (nextLabel < _func->labels.count && _func->labels.items[nextLabel].wordIndex == i)
+    {
+      BufFormat(_listing, ".LBB%u_%u:\n", (unsigned)_func->ordinal, (unsigned)_func->labels.items[nextLabel].block);
+      nextLabel++;
+    }
     const A64Insn* insn = &_func->insns.items[i];
     u32 start = _listing->sizeBytes;
     BufAppendText(_listing, "\t");
@@ -258,6 +264,7 @@ bool DriverCompile(const DriverOptions* _options, const char* _fileName, const u
   DriverUnwindVec unwinds = {0};
   Buf xdata = {0};
   bool ok = true;
+  u32 ordinal = 0;
   for (const AstDecl* decl = unit.decls; decl != nullptr; decl = decl->next)
   {
     if (!decl->isDefinition)
@@ -271,6 +278,7 @@ bool DriverCompile(const DriverOptions* _options, const char* _fileName, const u
     NirVerify(&nir);
     A64Func func;
     A64FuncInit(&func);
+    func.ordinal = ordinal++;
     A64Select(&nir, &funcArena, &func);
     A64Allocate(&func, &funcArena);
     if (A64FinishFrame(&func, _diag, _fileName, decl->name))

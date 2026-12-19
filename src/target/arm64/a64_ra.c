@@ -1,9 +1,11 @@
-/* a64_ra.c — linear-scan register allocation for one block over x0–x15 and x19–x28, with spilling
- * (Design/06 §4).
+/* a64_ra.c — linear-scan register allocation over x0–x15 and x19–x28, with spilling (Design/06 §4).
  *
  * Positions: entry is 0, and instruction i reads its operands at 2i + 1 and writes its result at 2i + 2,
- * so a register read for the last time by an instruction can take that instruction's result. A virtual
- * register lives from its first write to its last read. A physical register holds a needed value from a
+ * so a register read for the last time by an instruction can take that instruction's result. The blocks
+ * are the runs between Label instructions; liveness across them comes from the usual backward dataflow,
+ * and a virtual register's interval is the hull of everything it is live in: its writes, its reads, and
+ * the starts and ends of the blocks it is live into and out of. A phi's register is written once in each
+ * predecessor, so it has several writes; the hull covers them all. A physical register holds a needed value from a
  * write (or entry, for x0–x7) to its last read; a call writes all of x0–x15, so nothing live across it
  * can be in one of them. When no register is free, the interval that ends last is spilled to its own
  * stack slot, every reference to it is rewritten through a short-lived temporary, and the scan runs
@@ -99,7 +101,13 @@ static void RaOperandsOf(A64Insn* _insn, RaOperands* _ops)
     }
     _ops->def = &_insn->rd;
     break;
+  case A64FormCmpBranch:
+    _ops->uses[_ops->useCount++] = &_insn->rn;
+    break;
   case A64FormCall: /* its registers are fixed: see RaBuild */
+  case A64FormBranch:
+  case A64FormCondBranch:
+  case A64FormLabel:
   case A64FormNone:
     break;
   default:
@@ -178,6 +186,148 @@ static bool RaFixedConflict(const Ra* _ra, u32 _reg, u32 _start, u32 _end)
 
 /* ---- One pass ---- */
 
+/* ---- Liveness across blocks ---- */
+
+typedef struct RaBlock
+{
+  u32 first; /* its first instruction */
+  u32 last;  /* its last instruction */
+  u32 succs[2];
+  u32 succCount;
+  u64* gen;  /* read before any write in the block */
+  u64* kill; /* written in the block */
+  u64* liveIn;
+  u64* liveOut;
+} RaBlock;
+
+static void RaSetBit(u64* _bits, u32 _index)
+{
+  _bits[_index / 64u] |= (u64)1 << (_index % 64u);
+}
+
+static bool RaTestBit(const u64* _bits, u32 _index)
+{
+  return (_bits[_index / 64u] >> (_index % 64u) & 1u) != 0;
+}
+
+static bool RaIsBranch(A64Op _op)
+{
+  A64Form form = A64FormOf(_op);
+  return form == A64FormBranch || form == A64FormCondBranch || form == A64FormCmpBranch;
+}
+
+/* Splits the instructions into blocks at their labels, finds each block's successors and computes which
+ * virtual registers are live into and out of each. Returns the block count. */
+static u32 RaLiveness(Ra* _ra, RaBlock** _blocks, u32 _wordCount)
+{
+  A64Func* func = _ra->func;
+  u32 insnCount = func->insns.count;
+  u32* labelBlock = ARENA_NEW_ARRAY(_ra->arena, u32, func->blockCount + 1u);
+  u32 blockCount = 0;
+  for (u32 i = 0; i < insnCount; i++)
+  {
+    if (i == 0 || func->insns.items[i].op == (u16)A64OpLABEL)
+    {
+      blockCount++;
+    }
+  }
+  RaBlock* blocks = ARENA_NEW_ARRAY(_ra->arena, RaBlock, blockCount + 1u);
+  u32 current = 0;
+  for (u32 i = 0; i < insnCount; i++)
+  {
+    const A64Insn* insn = &func->insns.items[i];
+    if (insn->op == (u16)A64OpLABEL && i != 0)
+    {
+      blocks[current].last = i - 1u;
+      current++;
+      blocks[current].first = i;
+    }
+    if (insn->op == (u16)A64OpLABEL)
+    {
+      NC_ASSERT(insn->target < func->blockCount);
+      labelBlock[insn->target] = current;
+    }
+  }
+  blocks[current].last = insnCount - 1u;
+  for (u32 b = 0; b < blockCount; b++)
+  {
+    RaBlock* block = &blocks[b];
+    block->gen = ARENA_NEW_ARRAY(_ra->arena, u64, _wordCount);
+    block->kill = ARENA_NEW_ARRAY(_ra->arena, u64, _wordCount);
+    block->liveIn = ARENA_NEW_ARRAY(_ra->arena, u64, _wordCount);
+    block->liveOut = ARENA_NEW_ARRAY(_ra->arena, u64, _wordCount);
+    for (u32 i = block->first; i <= block->last; i++)
+    {
+      A64Insn* insn = &func->insns.items[i];
+      if (RaIsBranch((A64Op)insn->op))
+      {
+        NC_ASSERT(block->succCount < 2u);
+        block->succs[block->succCount++] = labelBlock[insn->target];
+      }
+      RaOperands ops;
+      RaOperandsOf(insn, &ops);
+      for (u32 k = 0; k < ops.useCount; k++)
+      {
+        u32 reg = *ops.uses[k];
+        if (RaIsVirtual(reg) && !RaTestBit(block->kill, reg - A64_FIRST_VREG))
+        {
+          RaSetBit(block->gen, reg - A64_FIRST_VREG);
+        }
+      }
+      if (ops.def != nullptr && RaIsVirtual(*ops.def))
+      {
+        RaSetBit(block->kill, *ops.def - A64_FIRST_VREG);
+      }
+    }
+    u16 lastOp = func->insns.items[block->last].op;
+    if (lastOp != (u16)A64OpB && lastOp != (u16)A64OpRET && b + 1u < blockCount)
+    {
+      NC_ASSERT(block->succCount < 2u);
+      block->succs[block->succCount++] = b + 1u; /* falls through */
+    }
+  }
+  bool changed = true;
+  while (changed)
+  {
+    changed = false;
+    for (u32 b = blockCount; b-- > 0;)
+    {
+      RaBlock* block = &blocks[b];
+      for (u32 w = 0; w < _wordCount; w++)
+      {
+        u64 out = 0;
+        for (u32 k = 0; k < block->succCount; k++)
+        {
+          out |= blocks[block->succs[k]].liveIn[w];
+        }
+        u64 in = block->gen[w] | (out & ~block->kill[w]);
+        changed = changed || out != block->liveOut[w] || in != block->liveIn[w];
+        block->liveOut[w] = out;
+        block->liveIn[w] = in;
+      }
+    }
+  }
+  for (u32 w = 0; w < _wordCount; w++)
+  {
+    NC_ASSERT(blocks[0].liveIn[w] == 0); /* every register is written before it is read */
+  }
+  *_blocks = blocks;
+  return blockCount;
+}
+
+static void RaExtend(RaInterval* _interval, u32 _position)
+{
+  if (!_interval->seen)
+  {
+    _interval->seen = true;
+    _interval->start = _position;
+    _interval->end = _position;
+    return;
+  }
+  _interval->start = _position < _interval->start ? _position : _interval->start;
+  _interval->end = _position > _interval->end ? _position : _interval->end;
+}
+
 /* Computes the intervals, hints and fixed ranges of the current instructions. */
 static void RaBuild(Ra* _ra)
 {
@@ -191,6 +341,24 @@ static void RaBuild(Ra* _ra)
     interval->hintVreg = RA_NONE;
     interval->phys = RA_NONE;
   }
+  u32 wordCount = (vregCount + 63u) / 64u + 1u;
+  RaBlock* blocks = nullptr;
+  u32 blockCount = RaLiveness(_ra, &blocks, wordCount);
+  for (u32 b = 0; b < blockCount; b++)
+  {
+    for (u32 v = 0; v < vregCount; v++)
+    {
+      if (RaTestBit(blocks[b].liveIn, v))
+      {
+        RaExtend(&_ra->intervals[v], 2u * blocks[b].first);
+      }
+      if (RaTestBit(blocks[b].liveOut, v))
+      {
+        RaExtend(&_ra->intervals[v], 2u * blocks[b].last + 2u);
+      }
+    }
+  }
+
   RaFixedState state;
   memset(&state, 0, sizeof state);
   for (u32 p = 0; p < A64_CALLER_SAVED_REGS; p++)
@@ -214,9 +382,7 @@ static void RaBuild(Ra* _ra)
       u32 reg = *ops.uses[k];
       if (RaIsVirtual(reg))
       {
-        RaInterval* interval = &_ra->intervals[reg - A64_FIRST_VREG];
-        NC_ASSERT(interval->seen); /* written before it is read */
-        interval->end = readAt;
+        RaExtend(&_ra->intervals[reg - A64_FIRST_VREG], readAt);
       }
       else if (RaIsCallerSaved(reg))
       {
@@ -239,13 +405,7 @@ static void RaBuild(Ra* _ra)
       u32 reg = *ops.def;
       if (RaIsVirtual(reg))
       {
-        RaInterval* interval = &_ra->intervals[reg - A64_FIRST_VREG];
-        if (!interval->seen)
-        {
-          interval->seen = true;
-          interval->start = writeAt;
-        }
-        interval->end = writeAt > interval->end ? writeAt : interval->end;
+        RaExtend(&_ra->intervals[reg - A64_FIRST_VREG], writeAt);
       }
       else if (RaIsCallerSaved(reg))
       {

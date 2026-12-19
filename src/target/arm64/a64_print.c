@@ -328,6 +328,25 @@ void A64Print(const A64Func* _func, const A64Insn* _insn, Buf* _out)
     NC_ASSERT(_func != nullptr && _func->callees != nullptr);
     BufFormat(_out, "%s\t%s", mnemonic, _func->callees[_insn->imm].name);
     break;
+  case A64FormBranch:
+  case A64FormCondBranch:
+  case A64FormCmpBranch:
+    NC_ASSERT(_func != nullptr);
+    if (op == A64OpBcc)
+    {
+      BufFormat(_out, "b.%s\t", A64_COND_NAMES[_insn->cond & 15u]);
+    }
+    else
+    {
+      BufFormat(_out, "%s\t", mnemonic);
+    }
+    if (A64FormOf(op) == A64FormCmpBranch)
+    {
+      A64PrintReg(_out, _insn->rn, is64, false);
+      BufAppendText(_out, ", ");
+    }
+    BufFormat(_out, ".LBB%u_%u", (unsigned)_func->ordinal, (unsigned)_insn->target);
+    break;
   case A64FormNone:
     BufAppendText(_out, mnemonic);
     break;

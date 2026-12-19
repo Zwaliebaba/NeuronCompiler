@@ -81,7 +81,18 @@ typedef enum AstStmtKind
   AstStmtKindExpr,
   AstStmtKindReturn,
   AstStmtKindDecl,
-  AstStmtKindEmpty
+  AstStmtKindEmpty,
+  AstStmtKindIf,
+  AstStmtKindWhile,
+  AstStmtKindDo,
+  AstStmtKindFor,
+  AstStmtKindBreak,
+  AstStmtKindContinue,
+  AstStmtKindSwitch,
+  AstStmtKindCase,
+  AstStmtKindDefault,
+  AstStmtKindGoto,
+  AstStmtKindLabel
 } AstStmtKind;
 
 struct AstStmt
@@ -89,9 +100,21 @@ struct AstStmt
   u8 kind; /* AstStmtKind */
   u32 offset;
   AstStmt* next;
-  AstStmt* body; /* Compound: the first statement */
-  AstExpr* expr; /* Expr, Return (or nullptr) */
-  AstDecl* decl; /* Decl: the first declarator */
+  AstStmt* body;      /* Compound: the first statement; If: the then-branch; loops, Switch, Case, Default, Label: the body */
+  AstStmt* elseStmt;  /* If: the else-branch, or nullptr */
+  AstStmt* init;      /* For: the first clause, a declaration or an expression statement, or nullptr */
+  AstExpr* expr;      /* Expr, Return (or nullptr), the condition of If, While, Do and For (or nullptr), Switch, Case */
+  AstExpr* step;      /* For: the third clause, or nullptr */
+  AstDecl* decl;      /* Decl: the first declarator */
+  const char* label;  /* Goto, Label: the label's name */
+  AstStmt* target;    /* set by sema: Goto: its Label; Break, Continue: the loop or Switch; Case, Default: the Switch */
+  AstStmt* firstCase; /* Switch, set by sema: its first Case or Default, in source order */
+  AstStmt* nextCase;  /* Case, Default, set by sema: the next one of the same Switch */
+  u32 caseCount;      /* Switch, set by sema */
+  u32 index;          /* set by sema: Label: its number in the function; Case, Default: its position among the cases */
+  u64 caseValue;      /* Case, set by sema: the label's value converted to the promoted controlling type */
+  bool hasDefault;    /* Switch, set by sema */
+  bool hasBreak;      /* loops and Switch, set by sema: some break leaves this statement */
 };
 
 typedef enum AstDeclKind
@@ -117,6 +140,7 @@ struct AstDecl
   AstExpr* init;     /* Var */
   u32 slot;          /* Param: its index; Var: paramCount + its index among the function's locals */
   u32 slotCount;     /* Func definition: parameters plus locals, set by sema */
+  u32 labelCount;    /* Func definition: its labels, set by sema */
   AstDecl* previous; /* Func: the earlier declaration of the same function, set by sema */
 };
 

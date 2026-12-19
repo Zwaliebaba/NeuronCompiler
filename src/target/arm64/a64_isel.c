@@ -1,4 +1,4 @@
-/* a64_isel.c — instruction selection for one NIR block (Design/06 §3). */
+/* a64_isel.c — instruction selection, block by block in NIR's layout (Design/06 §3). */
 #include "a64.h"
 
 #include <string.h>
@@ -12,7 +12,7 @@ typedef struct Isel
   u32* useCounts;  /* uses by live values */
   bool* live;      /* the value contributes to the result */
   u8* foldOperand; /* Add/Sub: 1 + the index of the operand whose multiply is folded in, or 0 */
-  bool* folded;    /* Mul: emitted as part of a madd/msub instead */
+  bool* folded;    /* Mul: emitted as part of a madd/msub; Cmp: as part of the branch that uses it */
 } Isel;
 
 static const NirValue* IselValue(const Isel* _isel, u32 _value)
@@ -157,53 +157,82 @@ static void IselEmitRrrr(Isel* _isel, A64Op _op, u32 _rd, u32 _rn, u32 _rm, u32 
   insn->ra = _ra;
 }
 
-/* Marks the values that contribute to the result, counts their uses and picks the multiplies to fold. */
+/* Marks the values that contribute to the result, counts their uses, and picks the multiplies to fold
+ * into an add or sub and the comparisons to fold into a branch, each only within one block. */
 static void IselAnalyze(Isel* _isel)
 {
   const NirFunc* nir = _isel->nir;
-  u32 count = nir->values.count;
-  for (u32 i = count; i-- > 1u;)
+  u32* worklist = ARENA_NEW_ARRAY(_isel->arena, u32, nir->values.count + 1u);
+  u32 depth = 0;
+  for (u32 b = 0; b < nir->blocks.count; b++)
   {
-    const NirValue* value = &nir->values.items[i];
-    if (value->op == (u8)NirOpRet || value->op == (u8)NirOpCall)
+    const NirBlock* block = &nir->blocks.items[b];
+    for (u32 i = 0; i < block->values.count; i++)
     {
-      _isel->live[i] = true; /* the operations with an effect */
+      u32 handle = block->values.items[i];
+      u8 op = nir->values.items[handle].op;
+      if (op == (u8)NirOpRet || op == (u8)NirOpCall || op == (u8)NirOpBranch || op == (u8)NirOpJump)
+      {
+        _isel->live[handle] = true; /* the operations with an effect */
+        worklist[depth++] = handle;
+      }
     }
-    if (!_isel->live[i])
-    {
-      continue;
-    }
+  }
+  while (depth > 0)
+  {
+    const NirValue* value = &nir->values.items[worklist[--depth]];
     const u32* operands = nullptr;
     u32 operandCount = NirOperands(nir, value, &operands);
     for (u32 k = 0; k < operandCount; k++)
     {
       u32 operand = operands[k];
-      if (operand != NIR_NONE)
+      if (operand == NIR_NONE)
+      {
+        continue;
+      }
+      _isel->useCounts[operand]++;
+      if (!_isel->live[operand])
       {
         _isel->live[operand] = true;
-        _isel->useCounts[operand]++;
+        worklist[depth++] = operand;
       }
     }
   }
-  for (u32 i = 1; i < count; i++)
+  for (u32 b = 0; b < nir->blocks.count; b++)
   {
-    const NirValue* value = &nir->values.items[i];
-    if (!_isel->live[i] || (value->op != (u8)NirOpAdd && value->op != (u8)NirOpSub))
+    const NirBlock* block = &nir->blocks.items[b];
+    for (u32 n = 0; n < block->values.count; n++)
     {
-      continue;
-    }
-    for (u32 k = 0; k < 2u; k++)
-    {
-      if (value->op == (u8)NirOpSub && k == 0)
+      u32 i = block->values.items[n];
+      const NirValue* value = &nir->values.items[i];
+      if (value->op == (u8)NirOpBranch)
       {
-        continue; /* msub computes ra - rn * rm: only a subtracted product folds */
+        u32 condition = value->operands[0];
+        const NirValue* compare = &nir->values.items[condition];
+        if (compare->op == (u8)NirOpCmp && compare->block == b && _isel->useCounts[condition] == 1u)
+        {
+          _isel->folded[condition] = true;
+        }
+        continue;
       }
-      u32 operand = value->operands[k];
-      if (nir->values.items[operand].op == (u8)NirOpMul && _isel->useCounts[operand] == 1u && !_isel->folded[operand])
+      if (!_isel->live[i] || (value->op != (u8)NirOpAdd && value->op != (u8)NirOpSub))
       {
-        _isel->foldOperand[i] = (u8)(k + 1u);
-        _isel->folded[operand] = true;
-        break;
+        continue;
+      }
+      for (u32 k = 0; k < 2u; k++)
+      {
+        if (value->op == (u8)NirOpSub && k == 0)
+        {
+          continue; /* msub computes ra - rn * rm: only a subtracted product folds */
+        }
+        u32 operand = value->operands[k];
+        const NirValue* product = &nir->values.items[operand];
+        if (product->op == (u8)NirOpMul && product->block == b && _isel->useCounts[operand] == 1u && !_isel->folded[operand])
+        {
+          _isel->foldOperand[i] = (u8)(k + 1u);
+          _isel->folded[operand] = true;
+          break;
+        }
       }
     }
   }
@@ -434,12 +463,7 @@ static void IselValueInsns(Isel* _isel, u32 _index)
   {
     return; /* materialized at each use */
   }
-  u32 rd = 0;
-  if (op != NirOpRet && value->type != (u8)NirTypeVoid)
-  {
-    rd = IselNewVreg(_isel);
-    _isel->vregs[_index] = rd;
-  }
+  u32 rd = _isel->vregs[_index]; /* assigned before selection: 0 for a void value */
   u32 a = value->operands[0];
   u32 b = value->operands[1];
   switch (op)
@@ -573,6 +597,122 @@ static void IselValueInsns(Isel* _isel, u32 _index)
   }
 }
 
+static A64Insn* IselEmitBranch(Isel* _isel, A64Op _op, u32 _target)
+{
+  A64Insn* insn = IselEmit(_isel, _op, A64_REG_ZR, A64_REG_ZR, A64_REG_ZR);
+  insn->target = _target;
+  return insn;
+}
+
+/* The copies into `_to`'s phis on the edge from `_from`, which has no other successor. They are one
+ * parallel assignment: when a phi's argument is another phi of the same block, every argument is first
+ * copied to a temporary, so that no phi is overwritten before it is read. */
+static void IselPhiCopies(Isel* _isel, u32 _from, u32 _to)
+{
+  const NirFunc* nir = _isel->nir;
+  const NirBlock* to = &nir->blocks.items[_to];
+  u32 predIndex = 0;
+  while (predIndex < to->preds.count && to->preds.items[predIndex] != _from)
+  {
+    predIndex++;
+  }
+  NC_ASSERT(predIndex < to->preds.count);
+  u32 phiCount = 0;
+  bool needsTemps = false;
+  while (phiCount < to->values.count && nir->values.items[to->values.items[phiCount]].op == (u8)NirOpPhi)
+  {
+    u32 phi = to->values.items[phiCount];
+    const u32* args = nullptr;
+    (void)NirOperands(nir, &nir->values.items[phi], &args);
+    const NirValue* source = &nir->values.items[args[predIndex]];
+    needsTemps = needsTemps || (_isel->live[phi] && source->op == (u8)NirOpPhi && source->block == _to && args[predIndex] != phi);
+    phiCount++;
+  }
+  u32* temps = ARENA_NEW_ARRAY(_isel->arena, u32, phiCount + 1u);
+  for (u32 k = 0; k < phiCount; k++)
+  {
+    u32 phi = to->values.items[k];
+    if (!_isel->live[phi])
+    {
+      continue;
+    }
+    const NirValue* value = &nir->values.items[phi];
+    const u32* args = nullptr;
+    (void)NirOperands(nir, value, &args);
+    u32 arg = args[predIndex];
+    bool is64 = value->type == (u8)NirTypeI64;
+    u32 rd = needsTemps ? IselNewVreg(_isel) : _isel->vregs[phi];
+    temps[k] = rd;
+    if (IselIsConst(_isel, arg))
+    {
+      IselMaterialize(_isel, rd, IselValue(_isel, arg)->imm, is64);
+    }
+    else if (arg != phi || needsTemps)
+    {
+      IselEmitCopy(_isel, is64, rd, IselUse(_isel, arg, false));
+    }
+  }
+  for (u32 k = 0; k < phiCount && needsTemps; k++)
+  {
+    u32 phi = to->values.items[k];
+    if (_isel->live[phi])
+    {
+      IselEmitCopy(_isel, nir->values.items[phi].type == (u8)NirTypeI64, _isel->vregs[phi], temps[k]);
+    }
+  }
+}
+
+/* A two-way branch, falling through to whichever successor comes next. A comparison used only here is
+ * folded in: into cbz or cbnz against zero, else into cmp and b.cond. */
+static void IselBranch(Isel* _isel, const NirValue* _value, u32 _block)
+{
+  const NirBlock* block = &_isel->nir->blocks.items[_block];
+  u32 next = _block + 1u;
+  bool invert = block->succs[0] == next;
+  u32 target = invert ? block->succs[1] : block->succs[0];
+  u32 other = invert ? block->succs[0] : block->succs[1];
+  u32 condition = _value->operands[0];
+  if (_isel->folded[condition])
+  {
+    const NirValue* compare = IselValue(_isel, condition);
+    NirCond cond = (NirCond)compare->cond;
+    u32 a = compare->operands[0];
+    u32 b = compare->operands[1];
+    if (IselIsConst(_isel, a) && !IselIsConst(_isel, b))
+    {
+      u32 swapped = a;
+      a = b;
+      b = swapped;
+      cond = IselSwapCond(cond);
+    }
+    bool isEquality = cond == NirCondEq || cond == NirCondNe;
+    if (isEquality && IselIsConst(_isel, b) && IselValue(_isel, b)->imm == 0 && !IselIsConst(_isel, a))
+    {
+      bool branchIfZero = (cond == NirCondEq) != invert;
+      bool is64 = IselIs64(_isel, a);
+      A64Op op = branchIfZero ? (is64 ? A64OpCBZX : A64OpCBZW) : (is64 ? A64OpCBNZX : A64OpCBNZW);
+      A64Insn* insn = IselEmitBranch(_isel, op, target);
+      insn->rn = IselUse(_isel, a, false);
+    }
+    else
+    {
+      IselCompare(_isel, a, b);
+      A64Insn* insn = IselEmitBranch(_isel, A64OpBcc, target);
+      insn->cond = (u8)((u32)IselCond(cond) ^ (invert ? 1u : 0u));
+    }
+  }
+  else
+  {
+    /* The condition is an I32, canonical, so it is nonzero exactly when the C condition holds. */
+    A64Insn* insn = IselEmitBranch(_isel, invert ? A64OpCBZW : A64OpCBNZW, target);
+    insn->rn = IselUse(_isel, condition, false);
+  }
+  if (other != next)
+  {
+    (void)IselEmitBranch(_isel, A64OpB, other);
+  }
+}
+
 void A64Select(const NirFunc* _nir, Arena* _arena, A64Func* _func)
 {
   u32 count = _nir->values.count;
@@ -582,17 +722,59 @@ void A64Select(const NirFunc* _nir, Arena* _arena, A64Func* _func)
   isel.func = _func;
   isel.arena = _arena;
   _func->callees = _nir->callees.items;
+  _func->blockCount = _nir->blocks.count;
   isel.vregs = ARENA_NEW_ARRAY(_arena, u32, count);
   isel.useCounts = ARENA_NEW_ARRAY(_arena, u32, count);
   isel.live = ARENA_NEW_ARRAY(_arena, bool, count);
   isel.foldOperand = ARENA_NEW_ARRAY(_arena, u8, count);
   isel.folded = ARENA_NEW_ARRAY(_arena, bool, count);
   IselAnalyze(&isel);
-  for (u32 i = 1; i < count; i++)
+  /* Every value gets its register first: a phi's argument may be selected after the copy that reads it. */
+  for (u32 b = 0; b < _nir->blocks.count; b++)
   {
-    if (isel.live[i] && !isel.folded[i])
+    const NirBlock* block = &_nir->blocks.items[b];
+    for (u32 n = 0; n < block->values.count; n++)
     {
-      IselValueInsns(&isel, i);
+      u32 i = block->values.items[n];
+      const NirValue* value = &_nir->values.items[i];
+      if (isel.live[i] && !isel.folded[i] && value->type != (u8)NirTypeVoid && value->op != (u8)NirOpConst)
+      {
+        isel.vregs[i] = IselNewVreg(&isel);
+      }
+    }
+  }
+  NC_ASSERT(_nir->blocks.items[0].preds.count == 0); /* nothing branches to the prologue */
+  for (u32 b = 0; b < _nir->blocks.count; b++)
+  {
+    const NirBlock* block = &_nir->blocks.items[b];
+    if (b != 0)
+    {
+      (void)IselEmitBranch(&isel, A64OpLABEL, b);
+    }
+    for (u32 n = 0; n < block->values.count; n++)
+    {
+      u32 i = block->values.items[n];
+      const NirValue* value = &_nir->values.items[i];
+      if (!isel.live[i] || isel.folded[i] || value->op == (u8)NirOpPhi)
+      {
+        continue;
+      }
+      if (value->op == (u8)NirOpJump)
+      {
+        IselPhiCopies(&isel, b, block->succs[0]);
+        if (block->succs[0] != b + 1u)
+        {
+          (void)IselEmitBranch(&isel, A64OpB, block->succs[0]);
+        }
+      }
+      else if (value->op == (u8)NirOpBranch)
+      {
+        IselBranch(&isel, value, b);
+      }
+      else
+      {
+        IselValueInsns(&isel, i);
+      }
     }
   }
 }

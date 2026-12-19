@@ -2,8 +2,10 @@
  *
  *   NIR_OP(name,   operands, spelling)
  *
- * `operands` is the number of value operands; Ret's one operand may be 0 (none) in a void function. A
- * Call's arguments are not operands: they are a run of NirFunc.callArgs (Design/05 §2). */
+ * `operands` is the number of value operands; Ret's one operand may be 0 (none) in a void function. The
+ * arguments of a Call and of a Phi are not operands: they are a run of NirFunc.callArgs or
+ * NirFunc.phiArgs (Design/05 §2). Jump, Branch and Ret end a block; their targets are the block's
+ * successors. */
 
 NIR_OP(Param,  0, "param")
 NIR_OP(Const,  0, "const")
@@ -28,4 +30,7 @@ NIR_OP(SExt,   1, "sext")
 NIR_OP(ZExt,   1, "zext")
 NIR_OP(Trunc,  1, "trunc")
 NIR_OP(Call,   0, "call")
+NIR_OP(Phi,    0, "phi")
+NIR_OP(Jump,   0, "jump")
+NIR_OP(Branch, 1, "branch")
 NIR_OP(Ret,    1, "ret")

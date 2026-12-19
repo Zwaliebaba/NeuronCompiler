@@ -953,6 +953,130 @@ static AstStmt* ParseCompound(Parser* _parser)
   return stmt;
 }
 
+/* `( expression )`, the condition of if, while, do and switch. */
+static AstExpr* ParseParenthesized(Parser* _parser)
+{
+  (void)ParseExpect(_parser, LexKindPunctLParen);
+  AstExpr* expr = ParseExpression(_parser);
+  (void)ParseExpect(_parser, LexKindPunctRParen);
+  return expr;
+}
+
+/* The statement after a label. C23 also allows a declaration there, and a label at the end of a block
+ * (§6.8.2), which labels nothing. */
+static AstStmt* ParseLabeled(Parser* _parser)
+{
+  if (ParseIs(_parser, LexKindPunctRBrace))
+  {
+    return ParseNewStmt(_parser, AstStmtKindEmpty, _parser->tok.offset);
+  }
+  return ParseStatement(_parser);
+}
+
+static AstStmt* ParseFor(Parser* _parser, u32 _offset)
+{
+  AstStmt* stmt = ParseNewStmt(_parser, AstStmtKindFor, _offset);
+  ParseAdvance(_parser);
+  (void)ParseExpect(_parser, LexKindPunctLParen);
+  if (ParseIsDeclSpec((LexKind)_parser->tok.kind))
+  {
+    stmt->init = ParseLocalDeclaration(_parser); /* consumes the first ';' */
+  }
+  else if (!ParseAccept(_parser, LexKindPunctSemi))
+  {
+    stmt->init = ParseNewStmt(_parser, AstStmtKindExpr, _parser->tok.offset);
+    stmt->init->expr = ParseExpression(_parser);
+    (void)ParseExpect(_parser, LexKindPunctSemi);
+  }
+  if (!ParseIs(_parser, LexKindPunctSemi))
+  {
+    stmt->expr = ParseExpression(_parser);
+  }
+  (void)ParseExpect(_parser, LexKindPunctSemi);
+  if (!ParseIs(_parser, LexKindPunctRParen))
+  {
+    stmt->step = ParseExpression(_parser);
+  }
+  (void)ParseExpect(_parser, LexKindPunctRParen);
+  stmt->body = ParseStatement(_parser);
+  return stmt;
+}
+
+/* if, while, do, switch, case, default, goto, break and continue (Design/03 §3). */
+static AstStmt* ParseControl(Parser* _parser, LexKind _kind, u32 _offset)
+{
+  AstStmt* stmt = nullptr;
+  switch (_kind)
+  {
+  case LexKindKwIf:
+    stmt = ParseNewStmt(_parser, AstStmtKindIf, _offset);
+    ParseAdvance(_parser);
+    stmt->expr = ParseParenthesized(_parser);
+    stmt->body = ParseStatement(_parser);
+    if (ParseAccept(_parser, LexKindKwElse))
+    {
+      stmt->elseStmt = ParseStatement(_parser);
+    }
+    break;
+  case LexKindKwWhile:
+    stmt = ParseNewStmt(_parser, AstStmtKindWhile, _offset);
+    ParseAdvance(_parser);
+    stmt->expr = ParseParenthesized(_parser);
+    stmt->body = ParseStatement(_parser);
+    break;
+  case LexKindKwDo:
+    stmt = ParseNewStmt(_parser, AstStmtKindDo, _offset);
+    ParseAdvance(_parser);
+    stmt->body = ParseStatement(_parser);
+    (void)ParseExpect(_parser, LexKindKwWhile);
+    stmt->expr = ParseParenthesized(_parser);
+    (void)ParseExpect(_parser, LexKindPunctSemi);
+    break;
+  case LexKindKwFor:
+    stmt = ParseFor(_parser, _offset);
+    break;
+  case LexKindKwSwitch:
+    stmt = ParseNewStmt(_parser, AstStmtKindSwitch, _offset);
+    ParseAdvance(_parser);
+    stmt->expr = ParseParenthesized(_parser);
+    stmt->body = ParseStatement(_parser);
+    break;
+  case LexKindKwCase:
+    stmt = ParseNewStmt(_parser, AstStmtKindCase, _offset);
+    ParseAdvance(_parser);
+    stmt->expr = ParseConditional(_parser);
+    (void)ParseExpect(_parser, LexKindPunctColon);
+    stmt->body = ParseLabeled(_parser);
+    break;
+  case LexKindKwDefault:
+    stmt = ParseNewStmt(_parser, AstStmtKindDefault, _offset);
+    ParseAdvance(_parser);
+    (void)ParseExpect(_parser, LexKindPunctColon);
+    stmt->body = ParseLabeled(_parser);
+    break;
+  case LexKindKwGoto:
+    stmt = ParseNewStmt(_parser, AstStmtKindGoto, _offset);
+    ParseAdvance(_parser);
+    if (ParseIs(_parser, LexKindIdent))
+    {
+      stmt->label = _parser->tok.text;
+      ParseAdvance(_parser);
+    }
+    else
+    {
+      ParseSyntaxError(_parser, DiagIdExpectedIdentifier, nullptr);
+    }
+    (void)ParseExpect(_parser, LexKindPunctSemi);
+    break;
+  default:
+    stmt = ParseNewStmt(_parser, _kind == LexKindKwBreak ? AstStmtKindBreak : AstStmtKindContinue, _offset);
+    ParseAdvance(_parser);
+    (void)ParseExpect(_parser, LexKindPunctSemi);
+    break;
+  }
+  return stmt;
+}
+
 static AstStmt* ParseStatement(Parser* _parser)
 {
   u32 offset = _parser->tok.offset;
@@ -976,7 +1100,6 @@ static AstStmt* ParseStatement(Parser* _parser)
     return stmt;
   }
   case LexKindKwIf:
-  case LexKindKwElse:
   case LexKindKwWhile:
   case LexKindKwFor:
   case LexKindKwDo:
@@ -986,6 +1109,10 @@ static AstStmt* ParseStatement(Parser* _parser)
   case LexKindKwGoto:
   case LexKindKwBreak:
   case LexKindKwContinue:
+    return ParseControl(_parser, kind, offset);
+  case LexKindKwElse:
+    ParseSyntaxError(_parser, DiagIdExpectedExpression, nullptr);
+    return ParseNewStmt(_parser, AstStmtKindEmpty, offset);
   case LexKindKwStaticAssert:
   case LexKindKwUStaticAssert:
     ParseReport(_parser, offset, DiagIdKeywordNotSupported, LexKindSpelling(kind));
@@ -996,9 +1123,12 @@ static AstStmt* ParseStatement(Parser* _parser)
   }
   if (kind == LexKindIdent && ParsePeek(_parser)->kind == (u16)LexKindPunctColon)
   {
-    ParseReport(_parser, offset, DiagIdNotSupported, "labels");
-    _parser->syntaxError = true;
-    return ParseNewStmt(_parser, AstStmtKindEmpty, offset);
+    AstStmt* stmt = ParseNewStmt(_parser, AstStmtKindLabel, offset);
+    stmt->label = _parser->tok.text;
+    ParseAdvance(_parser);
+    ParseAdvance(_parser);
+    stmt->body = ParseLabeled(_parser);
+    return stmt;
   }
   if (ParseIsDeclSpec(kind))
   {

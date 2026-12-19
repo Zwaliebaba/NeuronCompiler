@@ -13,6 +13,13 @@ typedef struct SemaSymbol
 } SemaSymbol;
 
 typedef VEC(SemaSymbol) SemaSymbolVec;
+/* A statement in a vector: a struct, because a vector of pointers would convert T** through void*. */
+typedef struct SemaStmtRef
+{
+  AstStmt* stmt;
+} SemaStmtRef;
+
+typedef VEC(SemaStmtRef) SemaStmtVec;
 
 typedef struct Sema
 {
@@ -23,6 +30,12 @@ typedef struct Sema
   u32 scopeStart;       /* index in `locals` where the innermost scope begins */
   AstDecl* func;        /* the function being checked */
   u32 slotCount;
+  AstStmt* breakTarget;    /* the innermost loop or switch, or nullptr */
+  AstStmt* continueTarget; /* the innermost loop, or nullptr */
+  AstStmt* currentSwitch;  /* the innermost switch, or nullptr */
+  AstStmt* lastCase;       /* the last case or default of `currentSwitch` so far */
+  SemaStmtVec labels;      /* the function's labels, in order of definition */
+  SemaStmtVec gotos;       /* the function's gotos, resolved at its end */
 } Sema;
 
 // clang-format off
@@ -118,10 +131,6 @@ static void SemaBinary(Sema* _sema, AstExpr* _expr)
   _expr->hasSideEffects = (u8)(_expr->lhs->hasSideEffects | _expr->rhs->hasSideEffects);
   if (op == AstOpLogAnd || op == AstOpLogOr)
   {
-    if (_expr->rhs->hasSideEffects)
-    {
-      SemaReport(_sema, _expr->offset, DiagIdSideEffectInConditional, spelling);
-    }
     _expr->type = TypeBasic(TypeKindInt);
     _expr->opType = _expr->type;
   }
@@ -139,6 +148,212 @@ static void SemaBinary(Sema* _sema, AstExpr* _expr)
   {
     _expr->type = TypeCommon(_expr->lhs->type, _expr->rhs->type);
     _expr->opType = _expr->type;
+  }
+}
+
+/* ---- Integer constant expressions (C23 §6.6), for case labels ----
+ *
+ * A value is held in 64 bits, truncated to its type's width and then sign- or zero-extended by the
+ * type's signedness. Unlike constant folding in NIR, an operation whose result C leaves undefined, such
+ * as division by zero or a shift by the width, makes the expression not constant. */
+
+static u64 SemaCanonical(u64 _value, const Type* _type)
+{
+  if (_type->kind == (u8)TypeKindBool)
+  {
+    return _value != 0 ? 1u : 0u;
+  }
+  u32 bitWidth = TypeBitWidth(_type);
+  if (bitWidth >= 64u)
+  {
+    return _value;
+  }
+  u64 low = _value & (((u64)1 << bitWidth) - 1u);
+  u64 sign = (u64)1 << (bitWidth - 1u);
+  return TypeIsSigned(_type) && (low & sign) != 0 ? low | ~(((u64)1 << bitWidth) - 1u) : low;
+}
+
+static bool SemaEvaluate(const AstExpr* _expr, u64* _value);
+
+/* Evaluates `_expr` and converts its value to `_type`. */
+static bool SemaEvaluateAs(const AstExpr* _expr, const Type* _type, u64* _value)
+{
+  u64 value = 0;
+  if (!SemaEvaluate(_expr, &value))
+  {
+    return false;
+  }
+  *_value = SemaCanonical(value, _type);
+  return true;
+}
+
+static bool SemaEvaluateBinary(const AstExpr* _expr, u64* _value)
+{
+  AstOp op = (AstOp)_expr->op;
+  u64 a = 0;
+  u64 b = 0;
+  if (op == AstOpLogAnd || op == AstOpLogOr)
+  {
+    if (!SemaEvaluate(_expr->lhs, &a))
+    {
+      return false;
+    }
+    if ((op == AstOpLogAnd) != (a != 0))
+    {
+      *_value = op == AstOpLogOr ? 1u : 0u; /* the right operand is not evaluated */
+      return true;
+    }
+    if (!SemaEvaluate(_expr->rhs, &b))
+    {
+      return false;
+    }
+    *_value = b != 0 ? 1u : 0u;
+    return true;
+  }
+  const Type* type = _expr->opType;
+  bool isShift = SemaIsShift(op);
+  if (!SemaEvaluateAs(_expr->lhs, type, &a) || !SemaEvaluateAs(_expr->rhs, isShift ? TypePromote(_expr->rhs->type) : type, &b))
+  {
+    return false;
+  }
+  bool isSigned = TypeIsSigned(type);
+  u32 bitWidth = TypeBitWidth(type);
+  i64 sa = (i64)a;
+  i64 sb = (i64)b;
+  u64 result = 0;
+  switch (op)
+  {
+  case AstOpAdd:
+    result = a + b;
+    break;
+  case AstOpSub:
+    result = a - b;
+    break;
+  case AstOpMul:
+    result = a * b;
+    break;
+  case AstOpDiv:
+  case AstOpMod:
+  {
+    i64 minimum = bitWidth >= 64u ? INT64_MIN : -((i64)1 << (bitWidth - 1u));
+    if (b == 0 || (isSigned && sb == -1 && sa == minimum))
+    {
+      return false;
+    }
+    if (op == AstOpDiv)
+    {
+      result = isSigned ? (u64)(sa / sb) : a / b;
+    }
+    else
+    {
+      result = isSigned ? (u64)(sa % sb) : a % b;
+    }
+    break;
+  }
+  case AstOpShl:
+  case AstOpShr:
+  {
+    bool countIsSigned = TypeIsSigned(TypePromote(_expr->rhs->type));
+    if ((countIsSigned && sb < 0) || b >= bitWidth)
+    {
+      return false;
+    }
+    if (op == AstOpShl)
+    {
+      result = a << b;
+    }
+    else
+    {
+      result = isSigned && sa < 0 ? ~(~a >> b) : a >> b;
+    }
+    break;
+  }
+  case AstOpBitAnd:
+    result = a & b;
+    break;
+  case AstOpBitXor:
+    result = a ^ b;
+    break;
+  case AstOpBitOr:
+    result = a | b;
+    break;
+  case AstOpLt:
+    result = isSigned ? sa < sb : a < b;
+    break;
+  case AstOpGt:
+    result = isSigned ? sa > sb : a > b;
+    break;
+  case AstOpLe:
+    result = isSigned ? sa <= sb : a <= b;
+    break;
+  case AstOpGe:
+    result = isSigned ? sa >= sb : a >= b;
+    break;
+  case AstOpEq:
+    result = a == b;
+    break;
+  case AstOpNe:
+    result = a != b;
+    break;
+  default:
+    return false;
+  }
+  *_value = SemaCanonical(result, _expr->type);
+  return true;
+}
+
+/* True, with the value, if `_expr` is an integer constant expression; `_expr` has been checked. */
+static bool SemaEvaluate(const AstExpr* _expr, u64* _value)
+{
+  switch ((AstExprKind)_expr->kind)
+  {
+  case AstExprKindConst:
+    *_value = SemaCanonical(_expr->value, _expr->type);
+    return true;
+  case AstExprKindUnary:
+  {
+    u64 operand = 0;
+    AstOp op = (AstOp)_expr->op;
+    if (op == AstOpLogNot)
+    {
+      if (!SemaEvaluate(_expr->lhs, &operand))
+      {
+        return false;
+      }
+      *_value = operand == 0 ? 1u : 0u;
+      return true;
+    }
+    if (!SemaEvaluateAs(_expr->lhs, _expr->opType, &operand))
+    {
+      return false;
+    }
+    u64 result = operand;
+    if (op == AstOpNeg)
+    {
+      result = (u64)0 - operand;
+    }
+    else if (op == AstOpBitNot)
+    {
+      result = ~operand;
+    }
+    *_value = SemaCanonical(result, _expr->type);
+    return true;
+  }
+  case AstExprKindBinary:
+    return SemaEvaluateBinary(_expr, _value);
+  case AstExprKindCond:
+  {
+    u64 condition = 0;
+    if (_expr->type->kind == (u8)TypeKindVoid || !SemaEvaluate(_expr->lhs, &condition))
+    {
+      return false;
+    }
+    return SemaEvaluateAs(condition != 0 ? _expr->rhs : _expr->third, _expr->type, _value);
+  }
+  case AstExprKindCast:
+    return _expr->toType->kind != (u8)TypeKindVoid && SemaEvaluateAs(_expr->lhs, _expr->toType, _value);
+  default:
+    return false; /* names, assignments, calls and the comma operator are never constant */
   }
 }
 
@@ -283,10 +498,6 @@ static void SemaExpr(Sema* _sema, AstExpr* _expr)
       _expr->type = TypeCommon(_expr->rhs->type, _expr->third->type);
     }
     _expr->opType = _expr->type;
-    if (_expr->rhs->hasSideEffects || _expr->third->hasSideEffects)
-    {
-      SemaReport(_sema, _expr->offset, DiagIdSideEffectInConditional, "?:");
-    }
     _expr->hasSideEffects = (u8)(_expr->lhs->hasSideEffects | _expr->rhs->hasSideEffects | _expr->third->hasSideEffects);
     break;
   }
@@ -339,6 +550,102 @@ static void SemaBlock(Sema* _sema, AstStmt* _first)
   {
     SemaStmt(_sema, stmt);
   }
+}
+
+/* A statement in its own block scope: a compound statement, or the body of a selection or iteration
+ * statement (C23 §6.8.5.1), and the whole of a for statement. */
+static void SemaScoped(Sema* _sema, AstStmt* _stmt)
+{
+  u32 savedStart = _sema->scopeStart;
+  u32 savedCount = _sema->locals.count;
+  _sema->scopeStart = savedCount;
+  SemaStmt(_sema, _stmt);
+  _sema->locals.count = savedCount;
+  _sema->scopeStart = savedStart;
+}
+
+static void SemaCondition(Sema* _sema, AstExpr* _expr, const char* _keyword)
+{
+  SemaExpr(_sema, _expr);
+  SemaRequireInteger(_sema, _expr, _keyword);
+}
+
+/* The body of a loop: break and continue refer to `_loop`. */
+static void SemaLoopBody(Sema* _sema, AstStmt* _loop, AstStmt* _body)
+{
+  AstStmt* savedBreak = _sema->breakTarget;
+  AstStmt* savedContinue = _sema->continueTarget;
+  _sema->breakTarget = _loop;
+  _sema->continueTarget = _loop;
+  SemaScoped(_sema, _body);
+  _sema->breakTarget = savedBreak;
+  _sema->continueTarget = savedContinue;
+}
+
+static void SemaSwitch(Sema* _sema, AstStmt* _stmt)
+{
+  SemaCondition(_sema, _stmt->expr, "switch");
+  AstStmt* savedBreak = _sema->breakTarget;
+  AstStmt* savedSwitch = _sema->currentSwitch;
+  AstStmt* savedLast = _sema->lastCase;
+  _sema->breakTarget = _stmt;
+  _sema->currentSwitch = _stmt;
+  _sema->lastCase = nullptr;
+  SemaScoped(_sema, _stmt->body);
+  _sema->breakTarget = savedBreak;
+  _sema->currentSwitch = savedSwitch;
+  _sema->lastCase = savedLast;
+}
+
+/* Adds a case or default to the innermost switch. */
+static void SemaCaseLabel(Sema* _sema, AstStmt* _stmt)
+{
+  bool isCase = _stmt->kind == (u8)AstStmtKindCase;
+  AstStmt* owner = _sema->currentSwitch;
+  if (isCase)
+  {
+    SemaExpr(_sema, _stmt->expr);
+    SemaRequireInteger(_sema, _stmt->expr, "case");
+  }
+  if (owner == nullptr)
+  {
+    SemaReport(_sema, _stmt->offset, DiagIdCaseOutsideSwitch, isCase ? "case" : "default");
+    return;
+  }
+  if (isCase)
+  {
+    /* The value is converted to the promoted type of the controlling expression (C23 §6.8.5.3). */
+    if (!SemaEvaluateAs(_stmt->expr, TypePromote(owner->expr->type), &_stmt->caseValue))
+    {
+      SemaReport(_sema, _stmt->expr->offset, DiagIdNotConstant, "case");
+      return;
+    }
+    for (const AstStmt* other = owner->firstCase; other != nullptr; other = other->nextCase)
+    {
+      if (other->kind == (u8)AstStmtKindCase && other->caseValue == _stmt->caseValue)
+      {
+        SemaReport(_sema, _stmt->offset, DiagIdDuplicateCase);
+        return;
+      }
+    }
+  }
+  else if (owner->hasDefault)
+  {
+    SemaReport(_sema, _stmt->offset, DiagIdDuplicateDefault);
+    return;
+  }
+  owner->hasDefault = owner->hasDefault || !isCase;
+  _stmt->target = owner;
+  _stmt->index = owner->caseCount++;
+  if (_sema->lastCase == nullptr)
+  {
+    owner->firstCase = _stmt;
+  }
+  else
+  {
+    _sema->lastCase->nextCase = _stmt;
+  }
+  _sema->lastCase = _stmt;
 }
 
 static void SemaStmt(Sema* _sema, AstStmt* _stmt)
@@ -398,22 +705,181 @@ static void SemaStmt(Sema* _sema, AstStmt* _stmt)
     break;
   case AstStmtKindEmpty:
     break;
+  case AstStmtKindIf:
+    SemaCondition(_sema, _stmt->expr, "if");
+    SemaScoped(_sema, _stmt->body);
+    if (_stmt->elseStmt != nullptr)
+    {
+      SemaScoped(_sema, _stmt->elseStmt);
+    }
+    break;
+  case AstStmtKindWhile:
+    SemaCondition(_sema, _stmt->expr, "while");
+    SemaLoopBody(_sema, _stmt, _stmt->body);
+    break;
+  case AstStmtKindDo:
+    SemaLoopBody(_sema, _stmt, _stmt->body);
+    SemaCondition(_sema, _stmt->expr, "while");
+    break;
+  case AstStmtKindFor:
+  {
+    u32 savedStart = _sema->scopeStart;
+    u32 savedCount = _sema->locals.count;
+    _sema->scopeStart = savedCount;
+    if (_stmt->init != nullptr)
+    {
+      SemaStmt(_sema, _stmt->init);
+    }
+    if (_stmt->expr != nullptr)
+    {
+      SemaCondition(_sema, _stmt->expr, "for");
+    }
+    if (_stmt->step != nullptr)
+    {
+      SemaExpr(_sema, _stmt->step);
+    }
+    SemaLoopBody(_sema, _stmt, _stmt->body);
+    _sema->locals.count = savedCount;
+    _sema->scopeStart = savedStart;
+    break;
+  }
+  case AstStmtKindBreak:
+    _stmt->target = _sema->breakTarget;
+    if (_stmt->target == nullptr)
+    {
+      SemaReport(_sema, _stmt->offset, DiagIdBreakOutsideLoop);
+    }
+    else
+    {
+      _stmt->target->hasBreak = true;
+    }
+    break;
+  case AstStmtKindContinue:
+    _stmt->target = _sema->continueTarget;
+    if (_stmt->target == nullptr)
+    {
+      SemaReport(_sema, _stmt->offset, DiagIdContinueOutsideLoop);
+    }
+    break;
+  case AstStmtKindSwitch:
+    SemaSwitch(_sema, _stmt);
+    break;
+  case AstStmtKindCase:
+  case AstStmtKindDefault:
+    SemaCaseLabel(_sema, _stmt);
+    SemaStmt(_sema, _stmt->body);
+    break;
+  case AstStmtKindGoto:
+  {
+    SemaStmtRef ref = {_stmt};
+    VEC_PUSH(&_sema->gotos, ref);
+    break;
+  }
+  case AstStmtKindLabel:
+  {
+    bool duplicate = false;
+    for (u32 i = 0; i < _sema->labels.count && !duplicate; i++)
+    {
+      duplicate = strcmp(_sema->labels.items[i].stmt->label, _stmt->label) == 0;
+    }
+    if (duplicate)
+    {
+      SemaReport(_sema, _stmt->offset, DiagIdDuplicateLabel, _stmt->label);
+    }
+    else
+    {
+      _stmt->index = _sema->labels.count;
+      SemaStmtRef ref = {_stmt};
+      VEC_PUSH(&_sema->labels, ref);
+    }
+    SemaStmt(_sema, _stmt->body);
+    break;
+  }
   default:
     NC_ASSERT(false);
     break;
   }
 }
 
-static bool SemaContainsReturn(const AstStmt* _stmt)
+/* Labels have function scope: a goto may name one anywhere in the function (C23 §6.2.1). */
+static void SemaResolveGotos(Sema* _sema)
 {
-  for (const AstStmt* stmt = _stmt; stmt != nullptr; stmt = stmt->next)
+  for (u32 g = 0; g < _sema->gotos.count; g++)
   {
-    if (stmt->kind == (u8)AstStmtKindReturn || (stmt->kind == (u8)AstStmtKindCompound && SemaContainsReturn(stmt->body)))
+    AstStmt* jump = _sema->gotos.items[g].stmt;
+    if (jump->label == nullptr)
     {
-      return true;
+      continue; /* a syntax error, already reported */
+    }
+    for (u32 i = 0; i < _sema->labels.count && jump->target == nullptr; i++)
+    {
+      if (strcmp(_sema->labels.items[i].stmt->label, jump->label) == 0)
+      {
+        jump->target = _sema->labels.items[i].stmt;
+      }
+    }
+    if (jump->target == nullptr)
+    {
+      SemaReport(_sema, jump->offset, DiagIdUndefinedLabel, jump->label);
     }
   }
-  return false;
+}
+
+/* ---- Whether control can reach the end of a statement (for NC4001) ----
+ *
+ * A conservative structural answer: it may say yes where control cannot in fact arrive, which only
+ * costs a spurious warning, but never no where it can. A condition counts as always true only if it is
+ * an integer constant expression. */
+
+static bool SemaAlwaysTrue(const AstExpr* _condition)
+{
+  u64 value = 0;
+  return _condition == nullptr || (SemaEvaluate(_condition, &value) && value != 0);
+}
+
+static bool SemaFallsThrough(const AstStmt* _stmt);
+
+static bool SemaSequenceFallsThrough(const AstStmt* _first)
+{
+  bool reachable = true;
+  for (const AstStmt* stmt = _first; stmt != nullptr; stmt = stmt->next)
+  {
+    AstStmtKind kind = (AstStmtKind)stmt->kind;
+    bool isLabeled = kind == AstStmtKindLabel || kind == AstStmtKindCase || kind == AstStmtKindDefault;
+    if (reachable || isLabeled)
+    {
+      reachable = SemaFallsThrough(stmt);
+    }
+  }
+  return reachable;
+}
+
+static bool SemaFallsThrough(const AstStmt* _stmt)
+{
+  switch ((AstStmtKind)_stmt->kind)
+  {
+  case AstStmtKindCompound:
+    return SemaSequenceFallsThrough(_stmt->body);
+  case AstStmtKindReturn:
+  case AstStmtKindGoto:
+  case AstStmtKindBreak:
+  case AstStmtKindContinue:
+    return false;
+  case AstStmtKindIf:
+    return _stmt->elseStmt == nullptr || SemaFallsThrough(_stmt->body) || SemaFallsThrough(_stmt->elseStmt);
+  case AstStmtKindWhile:
+  case AstStmtKindFor:
+  case AstStmtKindDo:
+    return _stmt->hasBreak || !SemaAlwaysTrue(_stmt->expr);
+  case AstStmtKindSwitch:
+    return _stmt->hasBreak || !_stmt->hasDefault || SemaFallsThrough(_stmt->body);
+  case AstStmtKindCase:
+  case AstStmtKindDefault:
+  case AstStmtKindLabel:
+    return SemaFallsThrough(_stmt->body);
+  default:
+    return true;
+  }
 }
 
 static void SemaFunctionBody(Sema* _sema, AstDecl* _func)
@@ -427,10 +893,14 @@ static void SemaFunctionBody(Sema* _sema, AstDecl* _func)
     SemaDeclareLocal(_sema, param);
   }
   /* The parameters and the outermost block of the body share one scope (C23 §6.2.1). */
+  _sema->labels.count = 0;
+  _sema->gotos.count = 0;
   SemaBlock(_sema, _func->body->body);
+  SemaResolveGotos(_sema);
   _func->slotCount = _sema->slotCount;
+  _func->labelCount = _sema->labels.count;
   bool isMain = strcmp(_func->name, "main") == 0;
-  if (_func->type->returnType->kind != (u8)TypeKindVoid && !isMain && !SemaContainsReturn(_func->body->body))
+  if (_func->type->returnType->kind != (u8)TypeKindVoid && !isMain && SemaSequenceFallsThrough(_func->body->body))
   {
     SemaReport(_sema, _func->offset, DiagIdMissingReturn, _func->name);
   }
@@ -498,4 +968,6 @@ void SemaUnit(const Source* _source, Diag* _diag, AstUnit* _unit)
   }
   VEC_FREE(&sema.globals);
   VEC_FREE(&sema.locals);
+  VEC_FREE(&sema.labels);
+  VEC_FREE(&sema.gotos);
 }

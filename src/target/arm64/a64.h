@@ -31,7 +31,11 @@ typedef enum A64Form
   A64FormPair,
   A64FormPrePost,
   A64FormCall,
-  A64FormNone
+  A64FormBranch,
+  A64FormCondBranch,
+  A64FormCmpBranch,
+  A64FormNone,
+  A64FormLabel
 } A64Form;
 
 /* Condition codes, in their encoding order; the inverse of a condition is `cond ^ 1`. */
@@ -87,7 +91,9 @@ typedef struct A64Insn
   u32 rm;
   u32 ra;
   u32 imm;        /* imm12, imm16, the scaled imm12 of a load or store, the signed scaled imm7 of a pair, the
-                   signed imm9 of a pre- or post-indexed access, or the callee's index for BL */
+                   signed imm9 of a pre- or post-indexed access, the callee's index for BL, or a branch's
+                   signed offset in words once the frame is finished */
+  u32 target;     /* a branch or a Label: the block, numbered as in NIR */
   u8 hw;          /* MovWide: the shift in 16-bit steps */
   u8 immr;        /* Bfm */
   u8 imms;        /* Bfm */
@@ -96,10 +102,22 @@ typedef struct A64Insn
 
 typedef VEC(A64Insn) A64InsnVec;
 
+/* A block that is a branch target begins at instruction `wordIndex`; the listing names it. */
+typedef struct A64Label
+{
+  u32 block;
+  u32 wordIndex;
+} A64Label;
+
+typedef VEC(A64Label) A64LabelVec;
+
 typedef struct A64Func
 {
   A64InsnVec insns;
   u32 nextVreg;
+  u32 blockCount;           /* isel: the NIR blocks, which the Label instructions number */
+  u32 ordinal;              /* the function's position in the unit, for its block labels' names */
+  A64LabelVec labels;       /* frame: the branch targets, in order */
   const NirCallee* callees; /* BL's imm indexes these: the NIR function's callees */
   bool hasCalls;
   u32 outgoingBytes;    /* isel: the stack arguments of the largest call */
@@ -125,10 +143,11 @@ void A64Allocate(A64Func* _func, Arena* _arena);
  * Returns false after reporting NC2031 if the frame would need stack probes. */
 bool A64FinishFrame(A64Func* _func, Diag* _diag, const char* _sourceName, const char* _funcName);
 
-/* Encodes one instruction with physical registers. A BL encodes with a zero offset, for a relocation. */
+/* Encodes one instruction with physical registers. A BL encodes with a zero offset, for a relocation;
+ * a branch with its resolved offset. */
 u32 A64Encode(const A64Insn* _insn);
 /* Appends one instruction in LLVM's syntax with its preferred aliases (Design/06 §5). `_func` names
- * the callee of a BL. */
+ * the callee of a BL and, with its ordinal, the label a branch goes to. */
 void A64Print(const A64Func* _func, const A64Insn* _insn, Buf* _out);
 
 #endif

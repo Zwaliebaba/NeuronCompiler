@@ -1,7 +1,9 @@
 /* listing_diff.c — compares an ncc listing with llvm-objdump's disassembly of the same object, so the
  * listing is checked against an independent disassembler (Design/06 §5, compiler_prompt.md). Each
  * instruction must agree in offset, encoding and text, except that a bl names its callee in the listing
- * and its relocated target in the disassembly, so only the mnemonic of a bl is compared. Not part of ncc.
+ * and its relocated target in the disassembly, and a branch names a label in the listing and an address
+ * in the disassembly, so only the mnemonic of a bl, b, b.cond, cbz or cbnz is compared; the encoding
+ * covers the rest. Not part of ncc.
  *
  *   ncc-listing-diff <listing.asm> <objdump.txt>
  *
@@ -129,11 +131,18 @@ static bool ListingDiffParseObjdump(const char* _line, ListingDiffEntry* _entry)
   return true;
 }
 
+static bool ListingDiffIsBranch(const char* _text)
+{
+  return strncmp(_text, "bl ", 3) == 0 || strncmp(_text, "b ", 2) == 0 || strncmp(_text, "b.", 2) == 0 || strncmp(_text, "cbz ", 4) == 0 ||
+         strncmp(_text, "cbnz ", 5) == 0;
+}
+
 static bool ListingDiffSameText(const char* _listing, const char* _objdump)
 {
-  if (strncmp(_listing, "bl ", 3) == 0 && strncmp(_objdump, "bl ", 3) == 0)
+  if (ListingDiffIsBranch(_listing) && ListingDiffIsBranch(_objdump))
   {
-    return true;
+    size_t mnemonicBytes = strcspn(_listing, " ");
+    return strcspn(_objdump, " ") == mnemonicBytes && strncmp(_listing, _objdump, mnemonicBytes) == 0;
   }
   return strcmp(_listing, _objdump) == 0;
 }

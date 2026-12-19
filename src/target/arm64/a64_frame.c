@@ -253,8 +253,68 @@ static void FrameUnwind(A64Func* _func, const FrameLayout* _layout)
   _func->unwindKind = (u8)A64UnwindKindFull;
 }
 
+typedef VEC(u32) FrameWordVec;
+
+/* Removes the Label instructions and records, by block, the index of the instruction each one marked. */
+static void FrameStripLabels(A64Func* _func, FrameWordVec* _blockStart)
+{
+  for (u32 b = 0; b < _func->blockCount; b++)
+  {
+    VEC_PUSH(_blockStart, UINT32_MAX);
+  }
+  u32 kept = 0;
+  for (u32 i = 0; i < _func->insns.count; i++)
+  {
+    A64Insn insn = _func->insns.items[i];
+    if (insn.op == (u16)A64OpLABEL)
+    {
+      NC_ASSERT(insn.target < _blockStart->count);
+      _blockStart->items[insn.target] = kept;
+      continue;
+    }
+    _func->insns.items[kept++] = insn;
+  }
+  _func->insns.count = kept;
+}
+
+/* Gives each branch its offset in words, now that the prologue has moved the body by `_bodyStart` and
+ * the epilogue sits in front of the final ret, and lists the blocks that are branched to. */
+static void FrameResolveBranches(A64Func* _func, const FrameWordVec* _blockStart, u32 _bodyStart)
+{
+  for (u32 i = 0; i < _func->insns.count; i++)
+  {
+    A64Insn* insn = &_func->insns.items[i];
+    A64Form form = A64FormOf((A64Op)insn->op);
+    if (form != A64FormBranch && form != A64FormCondBranch && form != A64FormCmpBranch)
+    {
+      continue;
+    }
+    NC_ASSERT(insn->target < _blockStart->count && _blockStart->items[insn->target] != UINT32_MAX);
+    u32 targetWord = _bodyStart + _blockStart->items[insn->target];
+    insn->imm = targetWord - i; /* a signed offset in two's complement */
+    /* A conditional branch reaches 1 MiB either way; no function is that large yet (Design/06 §5). */
+    NC_ASSERT(form == A64FormBranch || NcFitsSigned((i32)insn->imm, 19));
+  }
+  for (u32 b = 0; b < _blockStart->count; b++)
+  {
+    bool isTarget = false;
+    for (u32 i = 0; i < _func->insns.count && !isTarget; i++)
+    {
+      A64Form form = A64FormOf((A64Op)_func->insns.items[i].op);
+      isTarget = (form == A64FormBranch || form == A64FormCondBranch || form == A64FormCmpBranch) && _func->insns.items[i].target == b;
+    }
+    if (isTarget)
+    {
+      A64Label label = {b, _bodyStart + _blockStart->items[b]};
+      VEC_PUSH(&_func->labels, label);
+    }
+  }
+}
+
 bool A64FinishFrame(A64Func* _func, Diag* _diag, const char* _sourceName, const char* _funcName)
 {
+  FrameWordVec blockStart = {0};
+  FrameStripLabels(_func, &blockStart);
   NC_ASSERT(_func->insns.count != 0 && _func->insns.items[_func->insns.count - 1u].op == (u16)A64OpRET);
   FrameLayout layout;
   memset(&layout, 0, sizeof layout);
@@ -290,6 +350,7 @@ bool A64FinishFrame(A64Func* _func, Diag* _diag, const char* _sourceName, const 
   if (frameBytes >= FRAME_LIMIT_BYTES || neededBytes != frameBytes)
   {
     DiagReport(_diag, _sourceName, 0, 0, DiagIdFrameTooLarge, _funcName, (unsigned)(neededBytes > frameBytes ? neededBytes : frameBytes));
+    VEC_FREE(&blockStart);
     return false;
   }
 
@@ -298,6 +359,7 @@ bool A64FinishFrame(A64Func* _func, Diag* _diag, const char* _sourceName, const 
   {
     FramePrologue(&layout, &out);
   }
+  u32 bodyStart = out.count;
   for (u32 i = 0; i + 1u < _func->insns.count; i++)
   {
     A64Insn insn = _func->insns.items[i];
@@ -321,6 +383,8 @@ bool A64FinishFrame(A64Func* _func, Diag* _diag, const char* _sourceName, const 
   VEC_PUSH(&out, _func->insns.items[_func->insns.count - 1u]);
   VEC_FREE(&_func->insns);
   _func->insns = out;
+  FrameResolveBranches(_func, &blockStart, bodyStart);
+  VEC_FREE(&blockStart);
   _func->frameBytes = frameBytes;
   _func->unwindKind = (u8)A64UnwindKindNone;
   if (framed)

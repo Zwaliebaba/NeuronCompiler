@@ -435,6 +435,13 @@ static bool UwStep(UwRun* _run, UwState* _state, uint32_t _word)
     _state->x[30] = UwUnknown(_run);
     return true;
   }
+  /* b, b.cond, cbz and cbnz change no register. The walk goes straight on past them: between the
+   * prologue and the epilogue sp and the saved registers do not move, so every offset in the body is
+   * reached in the same state whichever way control gets there. */
+  if ((_word & 0xFC000000u) == 0x14000000u || (_word & 0xFF000010u) == 0x54000000u || (_word & 0x7E000000u) == 0x34000000u)
+  {
+    return true;
+  }
   switch (_word & 0xFFC00000u)
   {
   case 0xA9000000u: /* stp x, signed offset */

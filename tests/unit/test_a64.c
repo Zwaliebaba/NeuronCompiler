@@ -147,6 +147,21 @@ static const TestA64Case TEST_A64_CASES[] = {
   /* llvm-objdump prints a bl's relocated target; the listing names the callee (Design/06 §5). */
   {A64OpBL, ZR, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0x94000000, "bl\tg"},
   {A64OpRET, ZR, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0xd65f03c0, "ret"},
+  /* Branches: llvm-objdump prints the target address, the listing the target block's label. The words
+   * are llvm-mc's for b .+8, b .-12, b.eq .+16, b.ne .-4, b.lt .+0x400, b.hs .+8, b.gt .-0x100000,
+   * cbz w3, .+8, cbnz w4, .-8, cbz x5, .+12, cbnz x19, .+4 and cbz w0, .+0xffffc. */
+  {A64OpB, ZR, ZR, ZR, ZR, 0x2, 0, 0, 0, 0, 0x14000002, "b\t.LBB0_0"},
+  {A64OpB, ZR, ZR, ZR, ZR, 0xfffffffd, 0, 0, 0, 0, 0x17fffffd, "b\t.LBB0_0"},
+  {A64OpBcc, ZR, ZR, ZR, ZR, 0x4, 0, 0, 0, A64CondEq, 0x54000080, "b.eq\t.LBB0_0"},
+  {A64OpBcc, ZR, ZR, ZR, ZR, 0xffffffff, 0, 0, 0, A64CondNe, 0x54ffffe1, "b.ne\t.LBB0_0"},
+  {A64OpBcc, ZR, ZR, ZR, ZR, 0x100, 0, 0, 0, A64CondLt, 0x5400200b, "b.lt\t.LBB0_0"},
+  {A64OpBcc, ZR, ZR, ZR, ZR, 0x2, 0, 0, 0, A64CondHs, 0x54000042, "b.hs\t.LBB0_0"},
+  {A64OpBcc, ZR, ZR, ZR, ZR, 0xfffc0000, 0, 0, 0, A64CondGt, 0x5480000c, "b.gt\t.LBB0_0"},
+  {A64OpCBZW, ZR, 3, ZR, ZR, 0x2, 0, 0, 0, 0, 0x34000043, "cbz\tw3, .LBB0_0"},
+  {A64OpCBNZW, ZR, 4, ZR, ZR, 0xfffffffe, 0, 0, 0, 0, 0x35ffffc4, "cbnz\tw4, .LBB0_0"},
+  {A64OpCBZX, ZR, 5, ZR, ZR, 0x3, 0, 0, 0, 0, 0xb4000065, "cbz\tx5, .LBB0_0"},
+  {A64OpCBNZX, ZR, 19, ZR, ZR, 0x1, 0, 0, 0, 0, 0xb5000033, "cbnz\tx19, .LBB0_0"},
+  {A64OpCBZW, ZR, 0, ZR, ZR, 0x3ffff, 0, 0, 0, 0, 0x347fffe0, "cbz\tw0, .LBB0_0"},
 };
 // clang-format on
 

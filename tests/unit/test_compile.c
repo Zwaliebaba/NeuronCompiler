@@ -310,6 +310,22 @@ void TestCompile(void)
     "30; return t0 + t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 + t11 + t12 + t13 + t14 + t15 + t16 + t17 + t18 + t19 + t20 + t21 + "
     "t22 + t23 + t24 + t25 + t26 + t27 + t28 + t29; }",
     "[x29, #0x", __LINE__);
+
+  /* Control flow (Design/05 §4, Design/06 §3). */
+  TestCompileCode("int f(int a) { if (a) return 1; return 2; }", "cbz w0, .LBB0_2\nmov w0, #0x1\nb .LBB0_3\nmov w0, #0x2\nret\n", __LINE__);
+  TestCompileCode("int f(void) { if (1) return 0; return 1; }", "mov w0, wzr\nret\n", __LINE__);
+  TestCompileCode("void f(void) { for (;;) { } }", "b .LBB0_1\nret\n", __LINE__);
+  TestCompileContains("int f(int a, int b) { return a && (b = 1); }", "\tcbz\tw0, .LBB0_", __LINE__);
+  TestCompileContains("unsigned f(unsigned n) { unsigned s = 0; for (unsigned i = 0; i < n; i++) s += i; return s; }", "\tb.hs\t.LBB0_",
+                      __LINE__);
+  TestCompileContains("int f(int n) { int s = 0; while (n != 0) { s += n; n--; } return s; }", "\tcbz\tw", __LINE__);
+  TestCompileContains("int f(int n) { int s = 1; do { s *= 2; } while (--n > 0); return s; }", "\tb.gt\t.LBB0_", __LINE__);
+  TestCompileContains("int f(int a) { switch (a) { case 1: return 10; case 7: a++; default: return a; } }", "\tb.eq\t.LBB0_", __LINE__);
+  TestCompileContains("int f(int a) { if (a > 3) goto big; return 0; big: return 1; }", "\tb.gt\t.LBB0_", __LINE__);
+  TestCompileContains("int g(int); int f(int a) { return a && g(a); }", "\tbl\tg", __LINE__);
+  TestCompileContains("int g(int); int f(int a) { return a ? g(a) : 0; }", "\tbl\tg", __LINE__);
+  TestCompileContains("int f(int a, int b) { while (a) { int t = a; a = b; b = t; a--; } return b; }", "\tret", __LINE__);
+  TestCompileContains("int f(int a) { if (a) return 1; return 2; }", ".LBB0_3:\n", __LINE__);
   TestCompileObject();
   TestCompileCallObject();
   TestCompileXdataObject();
@@ -320,11 +336,18 @@ void TestCompile(void)
   TestCompileError("static int g(int); int f(void) { return g(1); }", 2055, __LINE__);
   TestCompileError("void g(int); int f(int a) { return g(a) + 1; }", 2047, __LINE__);
   TestCompileError("int f(void) { return g(1); }", 2040, __LINE__);
-  TestCompileError("int f(void) { if (1) return 0; return 1; }", 2023, __LINE__);
   TestCompileError("int f(int a) { int a = 1; return a; }", 2041, __LINE__);
   TestCompileError("int f(void) { const int c = 1; c = 2; return c; }", 2043, __LINE__);
-  TestCompileError("int f(int a, int b) { return a && (b = 1); }", 2021, __LINE__);
   TestCompileError("int f(void) { return 1 }", 2012, __LINE__);
+  TestCompileError("int f(void) { break; return 0; }", 2056, __LINE__);
+  TestCompileError("int f(int a) { switch (a) { case 1: continue; } return 0; }", 2057, __LINE__);
+  TestCompileError("int f(void) { case 1: return 0; }", 2058, __LINE__);
+  TestCompileError("int f(int a) { switch (a) { case 1: case 2 - 1: return 0; } return 1; }", 2059, __LINE__);
+  TestCompileError("int f(int a) { switch (a) { default: default: return 0; } return 1; }", 2060, __LINE__);
+  TestCompileError("int f(int a) { switch (a) { case a: return 0; } return 1; }", 2061, __LINE__);
+  TestCompileError("int f(void) { goto out; return 0; }", 2062, __LINE__);
+  TestCompileError("int f(void) { x: x: return 0; }", 2063, __LINE__);
+  TestCompileError("int f(void) { else return 0; }", 2013, __LINE__);
   TestCompileError("void f(void) { return 1; }", 2045, __LINE__);
   TestCompileError("int f(void);\nlong f(void) { return 0; }", 2042, __LINE__);
   TestCompileError("#include <stdio.h>\nint f(void) { return 0; }", 2010, __LINE__);

@@ -200,6 +200,31 @@ Decided on 2026-12-19 by Claude, under Q-31's own reopening clause; for the owne
 
 **Documents touched.** `Design/14-testing-strategy.md`; `AGENTS.md` §3 and §6; `build.cmd`; `tests/windows/accept.cmd`; `.github/workflows/ci.yml`.
 
+### Q-42 — Control flow: SSA built during lowering, one exit block, phi copies on split edges, hull intervals
+
+Decided on 2026-12-19 for the owner's review, when the owner chose M2 as the next milestone. Settles the design of M2 ([15](15-roadmap.md)) and retires NC2021.
+
+**Question.** How do NIR, lowering and the back end grow from one block to a control-flow graph?
+
+**Decision.**
+- **SSA construction.** NIR stays SSA. Lowering builds it directly from the AST with the algorithm of Braun et al. (CC 2013): a current value per variable per block, placeholder phis in unsealed blocks, completed on sealing. Trivial phis are removed after the walk, until none remains. There is no separate memory form and no dominance-frontier pass. Cytron's construction from an imperative IR was the alternative. It needs dominance frontiers and a renaming walk, and buys nothing while no variable has its address taken (M6 brings that, and with it loads and stores).
+- **Returns.** A function has one exit block, laid out last, which holds its only `Ret`. Every `return` assigns a return slot and jumps there. The frame then keeps its single epilogue, which both packed unwind data and the `E = 1` `.xdata` form assume ([09](09-frames-and-unwind.md)).
+- **Layout.** Blocks are laid out in the order the lowering first entered them, which keeps source order and puts a loop's exit after its body.
+- **Phis.** Every edge from a two-way branch to a block with phis gets a block of its own. The copies that implement a phi then always end a block with one successor, and no copy runs on a path that does not take its edge. A copy on such an edge overwrites only phis of its target, which the target defines anyway, so the lost-copy problem cannot occur. The swap problem is handled by going through temporaries when one phi's argument is another phi of the same block.
+- **Branches.** A branch falls through to the next block where it can. A single-use comparison in the same block folds into `cbz`/`cbnz` or `cmp` with `b.cond`. Branch offsets are resolved by the back end when the frame is finished, so a branch inside a function needs no relocation.
+- **Short-circuits.** `&&`, `||` and `?:` stay branchless when the operands they may skip have no side effects. No integer operation traps on ARM64, so evaluating such an operand anyway cannot change behavior (Q-36). Otherwise they branch.
+- **Register allocation.** The linear scan of Q-39 is kept. Liveness across blocks is the standard backward dataflow over the blocks between labels, and each virtual register's interval is the hull of everything it is live in. Hulls overstate pressure where a value has a hole, for instance one live only before and after a loop. Live-range splitting is left for optimization (M9).
+
+**Consequences.**
+- NC2021 is retired.
+- NC2056–NC2063 report misplaced `break`, `continue`, `case` and `default`, duplicate or non-constant case labels, and undefined or duplicate labels.
+- A `switch` is a chain of comparisons until jump tables are worth their complexity.
+- A conditional branch reaches ±1 MiB, and no branch relaxation exists. A function beyond that range fails an assertion instead of being miscompiled.
+- `ncc-uwcheck` treats branches as no-ops and walks the code linearly. That is sound because nothing in a body moves `sp` or a saved register.
+- `ncc-listing-diff` compares only the mnemonic and the encoding of a branch.
+
+**Documents touched.** `Design/03-front-end.md` §4; `Design/05-ir.md` §1–§4; `Design/06-arm64-backend.md` §3–§6; `Design/15-roadmap.md`; `Design/17-conformance-matrix.md`; `README.md`.
+
 ## Open
 
 Nothing is open. A new question goes in a table here: its id, the question, what raised it and what it blocks.

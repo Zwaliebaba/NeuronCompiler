@@ -25,8 +25,8 @@ Last reviewed 2026-12-18, at milestone M1 ([15](15-roadmap.md)).
 | 6.5.3.6 **c2y** | `_Countof` (N3998 §6.5.4.5) | Partial | `test_lex.c` | A keyword in `/std:c2y` only, an identifier in `/std:c23`. The operator is NC2023 until M4. |
 | 6.5.4 | Casts | Partial | `ops.c` | Between the integer types listed above. |
 | 6.5.5–6.5.14 | Binary operators | Yes | `test_compile.c`, `ops.c`, `mix.c` | Division and remainder by zero and `INT_MIN / -1` are undefined; constant folding gives the ARM64 instruction's result so `/Od` and `/O2` agree. |
-| 6.5.13, 6.5.14 | `&&`, `||` | Partial | `ops.c` | Operands without side effects; a right operand with side effects is NC2021 until M2. |
-| 6.5.15 | Conditional operator | Partial | `ops.c` | Arms without side effects; otherwise NC2021. |
+| 6.5.13, 6.5.14 | `&&`, `||` | Partial | `ops.c`, `flow.c` | Integer operands. A right operand with side effects is evaluated only when needed. |
+| 6.5.15 | Conditional operator | Partial | `ops.c`, `flow.c` | Integer and `void` arms. Only the chosen arm is evaluated when either has side effects. |
 | 6.5.16 | Assignment, compound assignment | Partial | `ops.c` | To parameters and locals. |
 | 6.5.17 | Comma operator | Yes | `ops.c` | |
 | 6.6 | Constant expressions | Partial | `test_compile.c` | Integer folding in expressions. Integer constant expressions where the grammar requires one (array bounds, `case`, `static_assert`) arrive with those constructs. |
@@ -37,7 +37,7 @@ Last reviewed 2026-12-18, at milestone M1 ([15](15-roadmap.md)).
 | 6.7.11 | Initialization | Partial | `ops.c` | Scalar locals, with or without braces. |
 | 6.7.12 | Attributes | No | | NC2023. |
 | 6.7.13 | `static_assert` | No | | NC2023 (M4). |
-| 6.8 | Statements | Partial | `test_compile.c` | Compound, expression, `return`, declarations, empty. Selection, iteration and jump statements are NC2023 (M2). Labels are NC2020. |
+| 6.8 | Statements | Partial | `test_compile.c`, `flow.c` | Compound, expression, `return`, declarations, empty, `if`, `switch` with `case` and `default`, `while`, `do`, `for`, `goto` with labels, `break`, `continue`. A `switch` is a chain of comparisons. |
 | 6.9.1 | Function definitions | Yes | `test_compile.c`, `mix.c`, `ops.c` | Any number of integer parameters; the ninth and later come from the stack. A missing `return` in a non-`void` function is warning NC4001, except in `main`, which returns 0. |
 | 6.9.2 | External object definitions | No | | NC2020 (M6). |
 | 6.10 | Preprocessing directives | No | `test_lex.c` | NC2010 (M5). |
