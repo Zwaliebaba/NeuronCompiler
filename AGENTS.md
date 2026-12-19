@@ -209,7 +209,7 @@ Stages 2 and 3 must handle preprocessing, compilation, optimization and object e
 
 ### Build settings
 
-Windows on Arm is the only development and test host. MSVC builds Stage 1 and `ncc` builds Stages 2 and 3. Clang 18.1.3, from the same LLVM Windows ARM64 release as the gates, is an independent second compiler of the same sources (Q-34): `clang --target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter`, with `-fms-runtime-lib=static` so that its objects name the same static CRT as `cl`'s default `/MT` (the `clang` driver records no default library otherwise), linked with `LINK.EXE`, plus a build that adds `-fsanitize=undefined -fsanitize-trap=undefined`. Both run the same unit, link, behavioral and ABI tests as the MSVC build. Neither is a bootstrap stage. AddressSanitizer runs on a fourth build, MSVC for an x64 host with `/fsanitize=address` (`HOST=x64`), under emulation on the same Arm host; it runs the unit tests and the acceptance compiles, and its objects are still ARM64 (Q-31). `build.cmd` is the single build registry and entry point, and takes the compiler, output directory and extra flags from `CC`, `BUILD` and `OPT`. Keep its source coverage, NC-Boot and warning policy aligned across MSVC and Clang in each compiler's native options. The UCRT permits `_CRT_SECURE_NO_WARNINGS` for the ISO functions used here. Do not lower the language standard, disable warnings as errors or suppress a diagnostic to make a build pass.
+Windows on Arm is the only development and test host. MSVC builds Stage 1 and `ncc` builds Stages 2 and 3. Clang 18.1.3, from the same LLVM Windows ARM64 release as the gates, is an independent second compiler of the same sources (Q-34): `clang --target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter`, with `-fms-runtime-lib=static` so that its objects name the same static CRT as `cl`'s default `/MT` (the `clang` driver records no default library otherwise), linked with `LINK.EXE`, plus a build that adds `-fsanitize=undefined -fsanitize-trap=undefined`. Both run the same unit, link, behavioral and ABI tests as the MSVC build. Neither is a bootstrap stage. AddressSanitizer runs on a fourth build, MSVC with `/fsanitize=address /Z7`, native on the Arm host; it runs the unit tests and the acceptance suite (Q-31, Q-41). `build.cmd` is the single build registry and entry point, and takes the compiler, output directory and extra flags from `CC`, `BUILD` and `OPT`. Keep its source coverage, NC-Boot and warning policy aligned across MSVC and Clang in each compiler's native options. The UCRT permits `_CRT_SECURE_NO_WARNINGS` for the ISO functions used here. Do not lower the language standard, disable warnings as errors or suppress a diagnostic to make a build pass.
 
 Use these commands as the corresponding build and test entry points become available.
 
@@ -238,13 +238,11 @@ build.cmd test
 ```
 
 ```bat
-rem AddressSanitizer (Q-31): an x64-hosted ncc that still writes ARM64 objects, run under emulation.
-rem From vcvarsall.bat arm64_x64; then run tests\windows\accept.cmd from an arm64 prompt with
-rem BUILD=build-asan and UWCHECK set to an ARM64 build's ncc-uwcheck.exe.
+rem AddressSanitizer for ARM64 (Q-41), from the same ARM64 prompt.
 set BUILD=build-asan
-set HOST=x64
 set OPT=/fsanitize=address /Z7
 build.cmd test
+tests\windows\accept.cmd
 ```
 
 **Report every skipped test.** Read the output even when the process exits successfully. For example, a missing `llvm-objdump` or `lld-link` makes `build.cmd test-link` report `link test SKIPPED`. In an active build job, a skip caused by a missing required tool is a CI defect. The source-free checkout exception in §6 applies only to entire build jobs.
@@ -322,7 +320,7 @@ A gate that fires is a defect in the code, not in the gate: fix the code. Moving
 
 **CI policy.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes and pull requests. The `check` job checks Markdown and workflow whitespace and inspects the tracked build inputs. When the checkout contains no compiler tree or build files, it records the reason in the job summary and skips the native builds. A green result in that state covers repository checks only. A partial build tree must surface missing inputs. Never use `continue-on-error` to hide a failing check.
 
-- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`, then builds and tests with Clang, plain and with UBSan in trap mode (Q-34), then with the x64 AddressSanitizer build (Q-31). The acceptance script, `tests/windows/accept.cmd`, runs the first executable test verbatim and every `tests/accept` pair at `/Od` and `/O2`, linked with `LINK.EXE` and run natively, for the MSVC, Clang, UBSan and AddressSanitizer builds of `ncc`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from acceptance.
+- **`windows-arm64`** selects Visual Studio 2026 and the native ARM64 MSVC tools and installs LLVM 18.1.3 for the gates and cross-checks. It runs unit tests and link tests natively, then `check-tree`, `check-format` and `tidy`, then builds and tests with Clang, plain and with UBSan in trap mode (Q-34), then with the AddressSanitizer build (Q-31, Q-41). The acceptance script, `tests/windows/accept.cmd`, runs the first executable test verbatim and every `tests/accept` pair at `/Od` and `/O2`, linked with `LINK.EXE` and run natively, for the MSVC, Clang, UBSan and AddressSanitizer builds of `ncc`. Add the §3 bootstrap matrix as self-hosting becomes available. Report it separately from acceptance.
 
 **Commits and PRs.** Branch off `main`; small, focused commits with an imperative subject describing the change, not the process. One change per PR. CI must be green. Never commit build output.
 

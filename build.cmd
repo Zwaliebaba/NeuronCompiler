@@ -6,9 +6,6 @@ rem
 rem   CC     the C compiler: cl (the default, Stage 1) or the path of clang.exe (Q-34)
 rem   BUILD  the output directory, one per compiler and configuration (default: build)
 rem   OPT    extra compiler flags, such as -fsanitize=undefined -fsanitize-trap=undefined
-rem   HOST   the machine ncc itself runs on: arm64 (the default) or x64, with cl only, for the
-rem          AddressSanitizer build (Q-31). Its output is ARM64 either way. ncc-uwcheck is ARM64-only
-rem          and is not built for x64.
 rem
 rem Run from an ARM64 Native Tools Command Prompt for Visual Studio 2026. Every source directory is
 rem listed below and globbed for *.c: a new directory must be added here (AGENTS.md section 2).
@@ -21,21 +18,12 @@ set "TOOL_DIRS=src\tools"
 set "LLVM_PIN=18.1.3"
 
 if not defined CC set "CC=cl"
-if not defined HOST set "HOST=arm64"
-if /i not "%HOST%"=="arm64" if /i not "%HOST%"=="x64" (
-  echo build.cmd: HOST must be arm64 or x64, not "%HOST%" 1>&2
-  exit /b 2
-)
 if not defined BUILD set "BUILD=build"
 set "TARGET=%~1"
 if not defined TARGET set "TARGET=build"
 
 set "IS_CLANG=0"
 echo "%CC%" | findstr /i "clang" >nul && set "IS_CLANG=1"
-if "%IS_CLANG%"=="1" if /i not "%HOST%"=="arm64" (
-  echo build.cmd: the Clang build runs on ARM64 only 1>&2
-  exit /b 2
-)
 if "%IS_CLANG%"=="1" (
   set "CFLAGS=--target=aarch64-pc-windows-msvc -std=c2x -Wall -Wextra -Werror -Wshadow -Wno-unused-parameter -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS -O1 %OPT%"
 ) else (
@@ -189,14 +177,8 @@ for %%d in (%TOOL_DIRS%) do (
   for %%f in (%%d\*.c) do (
     set "TOOL=%%~nf"
     set "TOOL=ncc-!TOOL:_=-!"
-    set "SKIP=0"
-    if /i "%HOST%"=="x64" if /i "%%~nf"=="uwcheck" set "SKIP=1"
-    if "!SKIP!"=="1" (
-      echo build.cmd: !TOOL! emulates ARM64 under RtlVirtualUnwind and is not built for HOST=x64
-    ) else (
-      call :compile_one "%%f" "%BUILD%\obj\tool_%%~nf.obj" || exit /b 1
-      call :link_objects "%BUILD%\!TOOL!.exe" "%BUILD%\obj\tool_%%~nf.obj" || exit /b 1
-    )
+    call :compile_one "%%f" "%BUILD%\obj\tool_%%~nf.obj" || exit /b 1
+    call :link_objects "%BUILD%\!TOOL!.exe" "%BUILD%\obj\tool_%%~nf.obj" || exit /b 1
   )
 )
 exit /b 0
@@ -227,11 +209,11 @@ if "%IS_CLANG%"=="1" (
 exit /b 0
 
 :link
-link /nologo /machine:%HOST% /subsystem:console /out:"%~1" @"%~2" || exit /b 1
+link /nologo /machine:arm64 /subsystem:console /out:"%~1" @"%~2" || exit /b 1
 exit /b 0
 
 :link_objects
-link /nologo /machine:%HOST% /subsystem:console /out:"%~1" "%~2" || exit /b 1
+link /nologo /machine:arm64 /subsystem:console /out:"%~1" "%~2" || exit /b 1
 exit /b 0
 
 :require_llvm

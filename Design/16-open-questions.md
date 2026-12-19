@@ -54,7 +54,7 @@ Decided by the owner on 2026-12-18. Amended by Q-34, which brings Clang back as 
 
 ### Q-31 — AddressSanitizer runs on an x64 build of `ncc`, under emulation on the Arm runner
 
-Decided on 2026-12-19 by the owner. Closes the open question raised by Q-30 and Q-34.
+Decided on 2026-12-19 by the owner. Closes the open question raised by Q-30 and Q-34. **Amended by Q-41**: the leg now builds for ARM64, because the x64 build did not start under emulation.
 
 **Question.** What replaces AddressSanitizer for the compiler on Windows ARM64? UBSan is covered by Q-34's trap-mode Clang build. Microsoft's documentation for the Visual Studio 2026 toolset limits `/fsanitize=address` to x86 and x64, and LLVM 18.1.3's Windows ARM64 package has no ASan runtime.
 
@@ -185,6 +185,20 @@ Decided on 2026-12-19 for the owner's review. Settles the M3 oracle in [14](14-t
 **Consequences.** Every instruction form the prologue, the epilogue or the body can use must be known to the emulator or be treated as writing an unknown value to its destination, which the unwinder must never need. A new frame shape (M6's `alloca`, SEH) extends the emulator in the same change.
 
 **Documents touched.** `Design/09-frames-and-unwind.md` §5, `Design/14-testing-strategy.md`, `build.cmd`, `tests/windows/accept.cmd`, `src/tools/uwcheck.c`, `tests/accept/calls_driver.c`.
+
+### Q-41 — AddressSanitizer builds for ARM64, not for x64 under emulation
+
+Decided on 2026-12-19 by Claude, under Q-31's own reopening clause; for the owner's review. Amends Q-31.
+
+**Question.** Q-31's x64 leg failed in CI. What replaces it?
+
+**What was measured.** On the `windows-11-arm` runner with MSVC 14.52.37025, the x64 `/fsanitize=address` build of `ncc-test.exe` exited with `0xC0000005` before printing anything, with `clang_rt.asan_dynamic-x86_64.dll` found and on `PATH` (CI run of commit `bc761f3`). `ncc.exe` from the same build failed the acceptance script the same way. No ASan report was printed, so the fault is in starting the runtime under emulation, not a memory error in `ncc`. Q-31 rested on Microsoft's AddressSanitizer pages, which still limit `/fsanitize=address` to x86 and x64. Microsoft's *What's new for MSVC Build Tools* page says that version 14.50 added AddressSanitizer for ARM64 targets, as a preview.
+
+**Decision.** The AddressSanitizer leg builds `ncc`, `ncc-test` and the tools for ARM64 with MSVC and `/fsanitize=address /Z7` into `build-asan`. It runs the unit tests and `tests/windows/accept.cmd` natively, including the unwind check. The `HOST` switch Q-31 added to `build.cmd`, and the `UWCHECK` override in `accept.cmd`, are removed because nothing uses them.
+
+**Consequences.** Q-31's cross-host check of R15 is lost: every leg now runs on the same architecture. The leg depends on a preview feature. If the ARM64 runtime fails in the same way, the question reopens, and debug-only arena poisoning is the remaining candidate. The owner chose the x64 leg, so this amendment needs the owner's review.
+
+**Documents touched.** `Design/14-testing-strategy.md`; `AGENTS.md` §3 and §6; `build.cmd`; `tests/windows/accept.cmd`; `.github/workflows/ci.yml`.
 
 ## Open
 

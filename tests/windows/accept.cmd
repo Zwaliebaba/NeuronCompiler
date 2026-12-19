@@ -16,12 +16,6 @@ if not exist "%NCC_DIR%\ncc.exe" (
   exit /b 1
 )
 set "PATH=%NCC_DIR%;%PATH%"
-rem UWCHECK: the unwind checker, which is ARM64-only; an x64-hosted ncc (Q-31) borrows the ARM64 build's.
-if not defined UWCHECK set "UWCHECK=%NCC_DIR%\ncc-uwcheck.exe"
-if not exist "%UWCHECK%" (
-  echo accept.cmd: %UWCHECK% not found 1>&2
-  exit /b 1
-)
 set "OUT=%CD%\%BUILD%\accept"
 if exist "%OUT%" rmdir /s /q "%OUT%"
 mkdir "%OUT%\first" || exit /b 1
@@ -51,7 +45,7 @@ for %%d in (tests\accept\*_driver.c) do (
       echo accept.cmd: !NAME!.obj is not an ARM64 object 1>&2
       exit /b 1
     )
-    "%UWCHECK%" "%OUT%\!NAME!.obj" || (
+    ncc-uwcheck.exe "%OUT%\!NAME!.obj" || (
       echo accept.cmd: !NAME!.obj FAILED the unwind check 1>&2
       exit /b 1
     )

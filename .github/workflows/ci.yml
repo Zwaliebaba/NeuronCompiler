@@ -155,28 +155,14 @@ jobs:
           set "OPT=-fsanitize=undefined -fsanitize-trap=undefined"
           call build.cmd test || exit /b 1
           call tests\windows\accept.cmd
-      - name: MSVC AddressSanitizer build and unit tests (x64-hosted ncc under emulation, Q-31)
-        if: ${{ !cancelled() }}
-        shell: cmd
-        run: |
-          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64_x64 || exit /b 1
-          set "BUILD=build-asan"
-          set "HOST=x64"
-          set "OPT=/fsanitize=address /Z7"
-          for /f "delims=" %%i in ('where /r "%VCToolsInstallDir%bin" clang_rt.asan_dynamic-x86_64.dll 2^>nul') do set "ASAN_DLL_DIR=%%~dpi"
-          if not defined ASAN_DLL_DIR echo ci: clang_rt.asan_dynamic-x86_64.dll not found under %VCToolsInstallDir%bin 1>&2
-          if not defined ASAN_DLL_DIR exit /b 1
-          echo ASAN_DLL_DIR=%ASAN_DLL_DIR%>> "%GITHUB_ENV%"
-          set "PATH=%ASAN_DLL_DIR%;%PATH%"
-          call build.cmd test || exit /b 1
-      - name: MSVC AddressSanitizer acceptance (x64-hosted ncc, ARM64 output, Q-31)
+      - name: MSVC AddressSanitizer build, unit and acceptance tests (native ARM64, Q-31)
         if: ${{ !cancelled() }}
         shell: cmd
         run: |
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
-          if defined ASAN_DLL_DIR set "PATH=%ASAN_DLL_DIR%;%PATH%"
           set "BUILD=build-asan"
-          set "UWCHECK=%CD%\build\ncc-uwcheck.exe"
+          set "OPT=/fsanitize=address /Z7"
+          call build.cmd test || exit /b 1
           call tests\windows\accept.cmd
       - name: Upload acceptance outputs
         if: ${{ !cancelled() }}
