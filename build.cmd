@@ -59,7 +59,10 @@ exit /b 0
 
 :target_test
 call :build_all || exit /b 1
-"%BUILD%\ncc-test.exe" || exit /b 1
+"%BUILD%\ncc-test.exe" || (
+  echo build.cmd: %BUILD%\ncc-test.exe exited with !errorlevel! 1>&2
+  exit /b 1
+)
 exit /b 0
 
 rem The LLVM cross-checks: llvm-readobj for the machine type, llvm-objdump against the listing,

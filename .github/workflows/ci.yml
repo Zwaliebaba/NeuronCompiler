@@ -163,8 +163,12 @@ jobs:
           set "BUILD=build-asan"
           set "HOST=x64"
           set "OPT=/fsanitize=address /Z7"
+          for /f "delims=" %%i in ('where /r "%VCToolsInstallDir%bin" clang_rt.asan_dynamic-x86_64.dll 2^>nul') do set "ASAN_DLL_DIR=%%~dpi"
+          if not defined ASAN_DLL_DIR echo ci: clang_rt.asan_dynamic-x86_64.dll not found under %VCToolsInstallDir%bin 1>&2
+          if not defined ASAN_DLL_DIR exit /b 1
+          echo ASAN_DLL_DIR=%ASAN_DLL_DIR%>> "%GITHUB_ENV%"
+          set "PATH=%ASAN_DLL_DIR%;%PATH%"
           call build.cmd test || exit /b 1
-          for /f "delims=" %%i in ('where clang_rt.asan_dynamic-x86_64.dll 2^>nul') do echo ASAN_DLL_DIR=%%~dpi>> "%GITHUB_ENV%"
       - name: MSVC AddressSanitizer acceptance (x64-hosted ncc, ARM64 output, Q-31)
         if: ${{ !cancelled() }}
         shell: cmd
