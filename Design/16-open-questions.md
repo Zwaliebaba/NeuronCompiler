@@ -2,9 +2,29 @@
 
 Every engineering decision is recorded here under the next free `Q-` number, with its consequence and the documents it touched, in the same commit as the change that implements it (`AGENTS.md` §6). A question that cannot be settled yet goes into the *Open* table rather than into the code as an assumption. Numbers are never reused or renumbered.
 
-This checkout holds no earlier `Design/` documents. `AGENTS.md` cites Q-01, Q-02, Q-23, Q-28 and Q-29, so those numbers are taken, but their entries are not reproduced here because their text is not in this tree. New entries continue from Q-30.
+This checkout holds no earlier `Design/` documents. `AGENTS.md` cites Q-01, Q-02, Q-23, Q-28 and Q-29, so those numbers are taken. At the owner's direction their entries below are reconstructed from what `AGENTS.md` itself says about them, and say no more than that; the original text is in Git history and nothing here depends on it. New entries continue from Q-30.
 
 ## Decided
+
+### Q-01 — Test inputs from GPL-licensed suites are used but never shipped (reconstructed)
+
+Reconstructed on 2026-12-19 from `AGENTS.md` R14. **Decision.** Test programs from GPL-licensed test suites may be used as test inputs, but are never shipped with `ncc`, its runtime or its headers. **Documents touched.** `AGENTS.md` R14.
+
+### Q-02 — Claude implements, the owner reviews (reconstructed)
+
+Reconstructed on 2026-12-19 from `AGENTS.md` §6. **Decision.** Claude implements and the owner reviews. Work arrives as pull requests scoped to one component specification. **Documents touched.** `AGENTS.md` §6.
+
+### Q-23 — Third-party code in the shipped runtime: CORE-MATH first, then musl (reconstructed)
+
+Reconstructed on 2026-12-19 from `AGENTS.md` R14. **Decision.** The runtime (`runtime/`) takes third-party code from CORE-MATH first and musl otherwise, both MIT-licensed, attributed in `runtime/THIRD_PARTY.md`. Any other licensed code needs the owner's approval before it lands, with its licence text travelling with it. The compiler itself has no third-party code (D-07). **Documents touched.** `AGENTS.md` R14.
+
+### Q-28 — The LLVM tools are pinned to 18.1.3 (reconstructed)
+
+Reconstructed on 2026-12-19 from `AGENTS.md` §1, §6 and §8. **Decision.** `clang-format` and `clang-tidy` are pinned to LLVM 18.1.3 and refuse to run under another version; the same release supplies the other LLVM test tools. Moving the pin is a change of its own, with the tree re-measured under the new version. One clang-tidy check is excluded; `AGENTS.md` §8 counts its findings separately but does not name it, and `.clang-tidy` is the authority for what is enabled. **Documents touched.** `AGENTS.md` §1, §6, §8; `.clang-tidy`; `build.cmd`.
+
+### Q-29 — Headers that export more than one module word (reconstructed; settled by the restart)
+
+Reconstructed on 2026-12-19 from `AGENTS.md` §8. **Question.** Two phase-0 headers exported more than one module word (R9), which a rename could not fix without a split the design had not made; it was to be settled when phase 1 defined MIR. **Decision.** Settled by the restart: those headers are not in this tree, and MIR is `A64Insn` in `target/arm64/a64.h` ([06](06-arm64-backend.md) §2). Measured on 2026-12-19 by listing the leading word of every function and type each header under `src/` declares: each exports one module word. The nearest case is `front/lex.h`, whose state type is `Lexer` beside `Lex*` functions and token types. **Documents touched.** None beyond this entry.
 
 ### Q-30 — Windows on Arm is the only build host; Clang and GCC no longer build `ncc`
 
@@ -31,6 +51,18 @@ Decided by the owner on 2026-12-18. Amended by Q-34, which brings Clang back as 
 - `AGENTS.md` §8 is unchanged: it records the phase-0 conversion as it ran, on Linux with GCC and Clang.
 
 **Documents touched.** `AGENTS.md` §1 (enforcement), §2 (includes, build registry, test registration), §3 (stage table, build settings, commands, skips, acceptance, checkers, optimization goals), §4 (diagnostic pragmas), §5 (R12, R14, R15), §6 (checkers, CI policy) and §7 (checklist); `compiler_prompt.md`; `README.md`; `.github/workflows/ci.yml`. Three documents are absent from this checkout and must be brought in line when restored: `Design/README.md` (D-07, which `AGENTS.md` cited for a plain `cc -std=c2x` compile of every source), `Design/02-architecture.md` §2–§3 and `Design/13-self-hosting-bootstrap.md` §1 and §5.
+
+### Q-31 — AddressSanitizer runs on an x64 build of `ncc`, under emulation on the Arm runner
+
+Decided on 2026-12-19 by the owner. Closes the open question raised by Q-30 and Q-34.
+
+**Question.** What replaces AddressSanitizer for the compiler on Windows ARM64? UBSan is covered by Q-34's trap-mode Clang build. Microsoft's documentation for the Visual Studio 2026 toolset limits `/fsanitize=address` to x86 and x64, and LLVM 18.1.3's Windows ARM64 package has no ASan runtime.
+
+**Decision.** CI builds `ncc`, `ncc-test` and the tools a fourth time, with MSVC for an x64 host and `/fsanitize=address` (`build.cmd` with `HOST=x64`), on the same `windows-11-arm` runner, which runs x64 programs under emulation. That build runs the unit tests and compiles every acceptance input at `/Od` and `/O2`; the objects are still ARM64, and are checked, linked with `LINK.EXE` and run natively exactly as in the other legs. `ncc-uwcheck` is ARM64-only, so that leg borrows the MSVC ARM64 build's. Q-30's rule that Windows on Arm is the only build host still holds: the x64 build is a test configuration on the Arm host, not a supported host. Debug-only arena poisoning was the alternative; it would change R13 and catches less, so it was not chosen.
+
+**Consequences.** A memory error in the compiler fails CI with ASan's report. Because the x64 build runs on a different host architecture, it also checks R15 in passing: any output that depended on the host would fail the unit tests' exact expectations. If ASan does not work under emulation on the runner, this leg fails visibly and the question reopens.
+
+**Documents touched.** `Design/14-testing-strategy.md`; `AGENTS.md` §3 and §6; `build.cmd`; `tests/windows/accept.cmd`; `.github/workflows/ci.yml`.
 
 ### Q-32 — The OS layer is Windows-only
 
@@ -156,6 +188,4 @@ Decided on 2026-12-19 for the owner's review. Settles the M3 oracle in [14](14-t
 
 ## Open
 
-| Id | Question | Raised by | Blocks |
-|---|---|---|---|
-| Q-31 | What replaces AddressSanitizer for the compiler on Windows ARM64? UBSan is covered by Q-34's trap-mode Clang build. ASan is not: Microsoft's documentation for the Visual Studio 2026 toolset limits `/fsanitize=address` to x86 and x64, and LLVM 18.1.3's Windows ARM64 package has no ASan runtime. Check again whenever the Q-28 LLVM pin moves. Other candidates are an x64 MSVC ASan test leg or debug-only arena poisoning (a change to R13). | Q-30, Q-34 | Nothing yet. Until settled, memory-safety defects in the compiler surface later and less precisely. |
+Nothing is open. A new question goes in a table here: its id, the question, what raised it and what it blocks.

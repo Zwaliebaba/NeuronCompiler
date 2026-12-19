@@ -155,6 +155,25 @@ jobs:
           set "OPT=-fsanitize=undefined -fsanitize-trap=undefined"
           call build.cmd test || exit /b 1
           call tests\windows\accept.cmd
+      - name: MSVC AddressSanitizer build and unit tests (x64-hosted ncc under emulation, Q-31)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64_x64 || exit /b 1
+          set "BUILD=build-asan"
+          set "HOST=x64"
+          set "OPT=/fsanitize=address"
+          call build.cmd test || exit /b 1
+          for /f "delims=" %%i in ('where clang_rt.asan_dynamic-x86_64.dll 2^>nul') do echo ASAN_DLL_DIR=%%~dpi>> "%GITHUB_ENV%"
+      - name: MSVC AddressSanitizer acceptance (x64-hosted ncc, ARM64 output, Q-31)
+        if: ${{ !cancelled() }}
+        shell: cmd
+        run: |
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64 || exit /b 1
+          if defined ASAN_DLL_DIR set "PATH=%ASAN_DLL_DIR%;%PATH%"
+          set "BUILD=build-asan"
+          set "UWCHECK=%CD%\build\ncc-uwcheck.exe"
+          call tests\windows\accept.cmd
       - name: Upload acceptance outputs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

@@ -16,7 +16,10 @@
  * This is the one tool that includes windows.h (AGENTS.md §2): it exists to compare against the
  * operating system.
  *
- *   ncc-uwcheck <object.obj>
+ *   ncc-uwcheck [--self-test] <object.obj>
+ *
+ * With --self-test, the object must pass, and then each function's unwind data is corrupted in turn and
+ * every corruption must be reported, which proves the check can fail (Design/09 §5).
  *
  * Exit status: 0 if every function unwinds correctly, 1 if not, 2 on a usage or I/O error. */
 #include "../core/compiler.h"
@@ -94,6 +97,7 @@ typedef struct UwRun
   uint64_t unknown;   /* the next value given to a register the emulator cannot follow */
   uint32_t checks;
   uint32_t failures;
+  bool quiet; /* the self-test counts failures without printing them */
 } UwRun;
 
 static uint16_t UwRead16(const uint8_t* _bytes)
@@ -536,8 +540,11 @@ static bool UwStep(UwRun* _run, UwState* _state, uint32_t _word)
 
 static void UwFail(UwRun* _run, const UwFunction* _function, uint32_t _offsetBytes, const char* _what, uint64_t _actual, uint64_t _expected)
 {
-  printf("ncc-uwcheck: %s+0x%x: %s is %016" PRIx64 ", expected %016" PRIx64 "\n", _function->name, (unsigned)_offsetBytes, _what, _actual,
-         _expected);
+  if (!_run->quiet)
+  {
+    printf("ncc-uwcheck: %s+0x%x: %s is %016" PRIx64 ", expected %016" PRIx64 "\n", _function->name, (unsigned)_offsetBytes, _what, _actual,
+           _expected);
+  }
   _run->failures++;
 }
 
@@ -640,29 +647,97 @@ static void UwCheckFunction(UwRun* _run, const UwObject* _object, const UwFuncti
     }
     else if (!UwStep(_run, &state, word))
     {
-      printf("ncc-uwcheck: %s+0x%x: %08x accesses memory outside the stack\n", _function->name, (unsigned)(4u * k), (unsigned)word);
+      if (!_run->quiet)
+      {
+        printf("ncc-uwcheck: %s+0x%x: %08x accesses memory outside the stack\n", _function->name, (unsigned)(4u * k), (unsigned)word);
+      }
       _run->failures++;
       return;
     }
   }
   if (!returned)
   {
-    printf("ncc-uwcheck: %s: no ret\n", _function->name);
+    if (!_run->quiet)
+    {
+      printf("ncc-uwcheck: %s: no ret\n", _function->name);
+    }
     _run->failures++;
   }
 }
 
+/* The byte of the unwind data that the self-test corrupts: FrameSize's low bit in a packed word, or the
+ * first unwind code of an .xdata record (the outermost allocation of the prologue). */
+static uint8_t* UwCorruptionSite(const UwObject* _object, const UwFunction* _function, uint8_t* _mask)
+{
+  if ((_function->entry->UnwindData & 3u) != 0)
+  {
+    *_mask = 0x80; /* bit 23 of the word: FrameSize */
+    return (uint8_t*)&_function->entry->UnwindData + 2;
+  }
+  uint32_t record = _function->entry->UnwindData;
+  if ((uint64_t)record + 8u > _object->imageBytes)
+  {
+    return nullptr;
+  }
+  uint32_t header = UwRead32(_object->image + record);
+  uint32_t epilogueWords = ((header >> 21) & 1u) != 0 ? 0u : (header >> 22) & 0x1Fu;
+  uint32_t codeOffset = record + 4u + 4u * epilogueWords;
+  if ((header >> 22) == 0 || (uint64_t)codeOffset + 1u > _object->imageBytes)
+  {
+    return nullptr; /* an extended header: not written by ncc */
+  }
+  *_mask = 0x01;
+  return _object->image + codeOffset;
+}
+
+/* Proves that the check can fail: every function's unwind data is corrupted in turn, and each corruption
+ * must be reported. A checker that passes everything would pass the objects it is given too. */
+static uint32_t UwSelfTest(UwRun* _run, const UwObject* _object, uint32_t* _corrupted)
+{
+  uint32_t missed = 0;
+  _run->quiet = true;
+  for (uint32_t i = 0; i < _object->functionCount; i++)
+  {
+    const UwFunction* function = &_object->functions[i];
+    if (function->entry == nullptr)
+    {
+      continue;
+    }
+    uint8_t mask = 0;
+    uint8_t* site = UwCorruptionSite(_object, function, &mask);
+    if (site == nullptr)
+    {
+      continue;
+    }
+    *site = (uint8_t)(*site ^ mask);
+    uint32_t before = _run->failures;
+    UwCheckFunction(_run, _object, function);
+    *site = (uint8_t)(*site ^ mask);
+    (*_corrupted)++;
+    if (_run->failures == before)
+    {
+      printf("ncc-uwcheck: self-test: corrupting the unwind data of %s went unnoticed\n", function->name);
+      missed++;
+    }
+    _run->failures = before;
+  }
+  _run->quiet = false;
+  return missed;
+}
+
 int main(int argc, char** argv)
 {
-  if (argc != 2)
+  bool selfTest = argc == 3 && strcmp(argv[1], "--self-test") == 0;
+  if (argc != 2 && !selfTest)
   {
-    fprintf(stderr, "usage: ncc-uwcheck <object.obj>\n");
+    fprintf(stderr, "usage: ncc-uwcheck [--self-test] <object.obj>\n");
     return 2;
   }
+  const char* path = argv[argc - 1];
   UwObject* object = (UwObject*)calloc(1, sizeof(UwObject));
-  if (object == nullptr || !UwReadFile(argv[1], object))
+  if (object == nullptr || !UwReadFile(path, object))
   {
-    fprintf(stderr, "ncc-uwcheck: cannot read '%s'\n", argv[1]);
+    fprintf(stderr, "ncc-uwcheck: cannot read '%s'\n", path);
     free(object);
     return 2;
   }
@@ -680,9 +755,16 @@ int main(int argc, char** argv)
       UwCheckFunction(&run, object, &object->functions[i]);
       withUnwind += object->functions[i].entry != nullptr ? 1u : 0u;
     }
-    printf("ncc-uwcheck: %s: %u functions, %u with unwind data, %u unwinds checked, %u failures\n", argv[1],
-           (unsigned)object->functionCount, (unsigned)withUnwind, (unsigned)run.checks, (unsigned)run.failures);
+    printf("ncc-uwcheck: %s: %u functions, %u with unwind data, %u unwinds checked, %u failures\n", path, (unsigned)object->functionCount,
+           (unsigned)withUnwind, (unsigned)run.checks, (unsigned)run.failures);
     status = object->functionCount != 0 && run.failures == 0 ? 0 : 1;
+    if (selfTest && status == 0)
+    {
+      uint32_t corrupted = 0;
+      uint32_t missed = UwSelfTest(&run, object, &corrupted);
+      printf("ncc-uwcheck: self-test: %u of %u corruptions detected\n", (unsigned)(corrupted - missed), (unsigned)corrupted);
+      status = corrupted != 0 && missed == 0 ? 0 : 1;
+    }
   }
   free(object->image);
   free(object->file);
