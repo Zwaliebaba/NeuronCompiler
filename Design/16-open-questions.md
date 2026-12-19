@@ -219,6 +219,7 @@ Decided on 2026-12-19 for the owner's review, when the owner chose M2 as the nex
 - NC2021 is retired.
 - NC2056–NC2063 report misplaced `break`, `continue`, `case` and `default`, duplicate or non-constant case labels, and undefined or duplicate labels.
 - A `switch` is a chain of comparisons until jump tables are worth their complexity.
+- Jumps are not threaded. A block that holds only a jump, such as the target of `if (c) goto l;`, is kept, and the code branches around it. Threading belongs to optimization (M9).
 - A conditional branch reaches ±1 MiB, and no branch relaxation exists. A function beyond that range fails an assertion instead of being miscompiled.
 - `ncc-uwcheck` treats branches as no-ops and walks the code linearly. That is sound because nothing in a body moves `sp` or a saved register.
 - `ncc-listing-diff` compares only the mnemonic and the encoding of a branch.

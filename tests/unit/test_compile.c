@@ -321,7 +321,8 @@ void TestCompile(void)
   TestCompileContains("int f(int n) { int s = 0; while (n != 0) { s += n; n--; } return s; }", "\tcbz\tw", __LINE__);
   TestCompileContains("int f(int n) { int s = 1; do { s *= 2; } while (--n > 0); return s; }", "\tb.gt\t.LBB0_", __LINE__);
   TestCompileContains("int f(int a) { switch (a) { case 1: return 10; case 7: a++; default: return a; } }", "\tb.eq\t.LBB0_", __LINE__);
-  TestCompileContains("int f(int a) { if (a > 3) goto big; return 0; big: return 1; }", "\tb.gt\t.LBB0_", __LINE__);
+  /* The block holding only the goto is next, so the test branches around it; nothing threads jumps yet. */
+  TestCompileContains("int f(int a) { if (a > 3) goto big; return 0; big: return 1; }", "\tb.le\t.LBB0_", __LINE__);
   TestCompileContains("int g(int); int f(int a) { return a && g(a); }", "\tbl\tg", __LINE__);
   TestCompileContains("int g(int); int f(int a) { return a ? g(a) : 0; }", "\tbl\tg", __LINE__);
   TestCompileContains("int f(int a, int b) { while (a) { int t = a; a = b; b = t; a--; } return b; }", "\tret", __LINE__);
