@@ -7,8 +7,8 @@ emits COFF objects for `link.exe` from Visual Studio 2026. The design is in
 ## Status
 
 The tree was restarted from scratch on 2026-12-18. Milestones M1 (the first
-executable test) and M3 (frames and calls) of the [roadmap](Design/15-roadmap.md)
-are done, and M2 (control flow) is in progress. The whole pipeline exists for an
+executable test), M2 (control flow) and M3 (frames and calls) of the
+[roadmap](Design/15-roadmap.md) are done. The whole pipeline exists for an
 integer subset of C with `if`, loops, `switch` and `goto`, calls in both directions
 with MSVC, stack frames, spilling, and the `.pdata` and `.xdata` unwind records. What `ncc` accepts is tracked clause by clause in the
 [conformance matrix](Design/17-conformance-matrix.md); anything else is rejected
