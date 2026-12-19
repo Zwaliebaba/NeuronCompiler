@@ -74,6 +74,7 @@ for %%d in (tests\accept\*_driver.c) do (
   )
   llvm-objdump -d "%OUT%\!SUBJECT!.obj" > "%OUT%\!SUBJECT!.dis" || exit /b 1
   "%BUILD%\ncc-listing-diff.exe" "%OUT%\!SUBJECT!.asm" "%OUT%\!SUBJECT!.dis" || exit /b 1
+  "%BUILD%\ncc-uwcheck.exe" "%OUT%\!SUBJECT!.obj" || exit /b 1
   cl /nologo /TC /MT /c /Fo"%OUT%\!DRIVER!.obj" "%%d" || exit /b 1
   lld-link /nologo /machine:arm64 /subsystem:console /out:"%OUT%\!SUBJECT!.exe" "%OUT%\!DRIVER!.obj" "%OUT%\!SUBJECT!.obj" || exit /b 1
   "%OUT%\!SUBJECT!.exe" || (
@@ -81,7 +82,7 @@ for %%d in (tests\accept\*_driver.c) do (
     exit /b 1
   )
 )
-echo build.cmd: link test passed: machine type, listing against llvm-objdump, lld-link and runs
+echo build.cmd: link test passed: machine type, listing against llvm-objdump, unwind against RtlVirtualUnwind, lld-link and runs
 exit /b 0
 
 :target_check_tree

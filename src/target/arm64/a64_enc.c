@@ -69,9 +69,20 @@ u32 A64Encode(const A64Insn* _insn)
     break;
   case A64FormRri12:
   case A64FormLdrUi:
+  case A64FormStrUi:
     NC_ASSERT(NcFitsUnsigned(_insn->imm, 12));
     word |= _insn->imm << 10 | A64Reg(_insn->rn) << 5 | A64Reg(_insn->rd);
     break;
+  case A64FormPair:
+    NC_ASSERT(NcFitsSigned((i32)_insn->imm, 7));
+    word |= (_insn->imm & 0x7Fu) << 15 | A64Reg(_insn->rm) << 10 | A64Reg(_insn->rn) << 5 | A64Reg(_insn->rd);
+    break;
+  case A64FormPrePost:
+    NC_ASSERT(NcFitsSigned((i32)_insn->imm, 9));
+    word |= (_insn->imm & 0x1FFu) << 12 | A64Reg(_insn->rn) << 5 | A64Reg(_insn->rd);
+    break;
+  case A64FormCall:
+    break; /* imm26 is zero: the IMAGE_REL_ARM64_BRANCH26 relocation supplies the offset */
   case A64FormCsel:
     NC_ASSERT(_insn->cond <= (u8)A64CondNv);
     word |= A64Reg(_insn->rm) << 16 | (u32)_insn->cond << 12 | A64Reg(_insn->rn) << 5 | A64Reg(_insn->rd);

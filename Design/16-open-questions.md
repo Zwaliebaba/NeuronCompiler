@@ -102,7 +102,7 @@ Decided on 2026-12-18 for the owner's review. Settles the scope of milestone M1 
 
 **Decision.** The first slice accepts the integer subset listed in [17](17-conformance-matrix.md): integer parameters and locals, every integer operator, casts, the comma operator and `return`, in a single block. That is enough to vary names, constants and the shape of expressions in further acceptance inputs (`tests/accept/ops.c`), which `compiler_prompt.md` asks for to rule out special-casing. `&&`, `||` and `?:` are lowered without branches, so an operand that would need short-circuiting, one with side effects, is rejected as NC2021 until control flow exists. Everything else is rejected with a stable diagnostic. Constant folding computes the result the ARM64 instruction would: `x / 0` is 0, `x % 0` is `x`, `INT_MIN / -1` is `INT_MIN`, and shift counts are taken modulo the width. C leaves these undefined; choosing the target's answer keeps `/Od` and `/O2` in agreement on a program that executes them, which makes differential testing across levels quieter, and costs nothing because a conforming program never observes it.
 
-**Consequences.** `/Od` and `/O2` select the same code until the optimizer exists (M9). Registers are limited to `x0`–`x15` with no spilling, reported as NC2030.
+**Consequences.** `/Od` and `/O2` select the same code until the optimizer exists (M9). Registers were limited to `x0`–`x15` with no spilling, reported as NC2030; Q-39 lifts that limit and retires NC2030, and Q-38 retires NC2022 for calls.
 
 **Documents touched.** `Design/03-front-end.md`, `05-ir.md`, `06-arm64-backend.md`, `15-roadmap.md`, `17-conformance-matrix.md`.
 
@@ -117,6 +117,42 @@ Decided on 2026-12-18 by inspection, for the owner's review. Amends how `AGENTS.
 **Consequences.** A new instruction form needs a new golden row generated outside CI. A missing `llvm-objdump` in CI is a skip and therefore a CI defect (`AGENTS.md` §3).
 
 **Documents touched.** `Design/14-testing-strategy.md`; `AGENTS.md` §3 and R15; `build.cmd`; `src/tools/listing_diff.c`.
+
+### Q-38 — Frames are chained, planned once, and described by packed or `E = 1` unwind data
+
+Decided on 2026-12-19 for the owner's review. Settles the frame and unwind part of milestone M3, which the owner chose to take before M2 ([15](15-roadmap.md)).
+
+**Question.** M3 needs prologues, epilogues, stack slots and `.pdata`/`.xdata`. Which frame shapes does `ncc` build, and in which unwind form does it describe them?
+
+**Decision.** One frame shape, chained (`CR = 11`), with the callee-saved registers as a run from `x19` at the top, the spill slots above the frame record and the outgoing argument area at the bottom ([09](09-frames-and-unwind.md) §2). The layout is computed once, after register allocation, and the prologue, the epilogue, the stack-slot offsets and the unwind data are all derived from it in `a64_frame.c`, so they cannot disagree. A frame without an outgoing area is described by packed unwind data, whose canonical sequences the prologue and epilogue are; one with an outgoing area, or longer than the packed format allows, gets an `.xdata` record in the `E = 1` form with one epilogue at the end, as LLVM writes it. Runs of `save_regp` are not compressed to `save_next`. A frame of 4096 bytes or more is NC2031 until stack probes exist. A chained frame costs at most three instructions over an unchained one (the frame record's store and load and `mov x29, sp`; a function that calls saves `x30` anyway), and buys a frame-pointer chain that debuggers, profilers and `RtlCaptureStackBackTrace` can follow without unwind data; that trade is revisited with the optimizer (M9).
+
+**Consequences.** Calls are accepted; NC2022 is retired, and NC2053–NC2055 report a wrong argument count, a call of a non-function and a `static` function used but not defined. A leaf that needs no frame keeps no `.pdata`. The listing shows each function's unwind data as a comment.
+
+**Documents touched.** `Design/07-windows-arm64-abi.md` and `Design/09-frames-and-unwind.md` (new), `03-front-end.md` §4, `05-ir.md`, `06-arm64-backend.md`, `08-coff-object-writer.md`, `14-testing-strategy.md`, `15-roadmap.md`, `17-conformance-matrix.md`, `README.md`.
+
+### Q-39 — Register allocation spans calls with fixed ranges and spills the furthest-ending interval
+
+Decided on 2026-12-19 for the owner's review. Amends Q-36's allocator.
+
+**Question.** Q-36's allocator had sixteen registers and no stack. With calls, values live across a call must avoid `x0`–`x15`, and a function may need more registers than it has. How are both handled in a single linear scan?
+
+**Decision.** The physical registers the ABI fixes become fixed live ranges in the scan: `x0`–`x7` from entry to the copy of each parameter, each argument register from its copy to the `bl`, and `x0`–`x15` at every `bl`, which the call writes. An interval is assigned its hint (the register a copy wants), then the register of the value it is copied from, then `x0`–`x15`, then `x19`–`x28`, skipping any register with a fixed range inside the interval. When none is free, the interval that ends furthest away among this one and the holders of registers it could take is spilled to its own 8-byte slot; spills are batched, every use and definition of a spilled value is rewritten through a short temporary with a load or store at `[x29, #16 + 8k]`, and the scan runs again. Temporaries are never spilled, so the loop ends. The callee-saved registers used are the run from `x19` to the highest one taken. This is the classic Poletto–Sarkar heuristic applied to one block, which is all M3 has; splitting intervals and spill-slot sharing wait for M2's blocks and M9's optimizer.
+
+**Consequences.** NC2030 is retired: any number of live values compiles. `/Od` output spills more than it needs to around calls; that is a performance matter for M9, not a correctness one.
+
+**Documents touched.** `Design/06-arm64-backend.md` §4, `Design/09-frames-and-unwind.md` §3, `Design/16` Q-36.
+
+### Q-40 — Unwind data is verified by emulation against `RtlVirtualUnwind`, and by a stack walk at run time
+
+Decided on 2026-12-19 for the owner's review. Settles the M3 oracle in [14](14-testing-strategy.md).
+
+**Question.** `compiler_prompt.md` and [15](15-roadmap.md) require that `RtlVirtualUnwind` accept every function. A program that never unwinds does not exercise its unwind data, and a crash in a test is a poor oracle. How is that requirement checked?
+
+**Decision.** By a tool and by a run. `ncc-uwcheck` loads an `ncc` object as a loader would, emulates every function on a scratch stack and calls `RtlVirtualUnwind` before every instruction of every function that has `.pdata`, requiring the caller's registers back exactly; it also requires every function to restore them at `ret` ([09](09-frames-and-unwind.md) §5). It runs on every acceptance object, at `/Od` and `/O2`, in `build.cmd test-link` and `tests/windows/accept.cmd`. The calls acceptance driver walks its own stack with `RtlCaptureStackBackTrace` through two `ncc` frames and requires `RtlLookupFunctionEntry` to find each of them. The tool includes `windows.h`, the sanctioned exception in `AGENTS.md` §2; the compiler does not. Checking only the unwind data's bytes against LLVM's was rejected as the sole check, because it proves agreement with LLVM's choice of frame, not that `ncc`'s code matches its own data.
+
+**Consequences.** Every instruction form the prologue, the epilogue or the body can use must be known to the emulator or be treated as writing an unknown value to its destination, which the unwinder must never need. A new frame shape (M6's `alloca`, SEH) extends the emulator in the same change.
+
+**Documents touched.** `Design/09-frames-and-unwind.md` §5, `Design/14-testing-strategy.md`, `build.cmd`, `tests/windows/accept.cmd`, `src/tools/uwcheck.c`, `tests/accept/calls_driver.c`.
 
 ## Open
 

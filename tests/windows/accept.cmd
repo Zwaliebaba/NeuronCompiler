@@ -6,6 +6,7 @@ rem
 rem 1. The first test of compiler_prompt.md, verbatim, in a clean directory holding mix.c and driver.c.
 rem 2. Every tests\accept\X.c with its tests\accept\X_driver.c: X compiled by ncc at /Od and /O2, the
 rem    driver by cl.exe, linked by LINK.EXE and run; the driver checks X against reference copies.
+rem    Before linking, ncc-uwcheck runs every function of X against RtlVirtualUnwind (Design/09 section 5).
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0..\.."
 if not defined BUILD set "BUILD=build"
@@ -42,6 +43,10 @@ for %%d in (tests\accept\*_driver.c) do (
     dumpbin /nologo /headers "%OUT%\!NAME!.obj" > "%OUT%\!NAME!.headers" || exit /b 1
     findstr /c:"AA64 machine (ARM64)" "%OUT%\!NAME!.headers" >nul || (
       echo accept.cmd: !NAME!.obj is not an ARM64 object 1>&2
+      exit /b 1
+    )
+    ncc-uwcheck.exe "%OUT%\!NAME!.obj" || (
+      echo accept.cmd: !NAME!.obj FAILED the unwind check 1>&2
       exit /b 1
     )
     link.exe /nologo /machine:arm64 /subsystem:console /out:"%OUT%\!NAME!.exe" "%OUT%\!DRIVER!.obj" "%OUT%\!NAME!.obj" || exit /b 1

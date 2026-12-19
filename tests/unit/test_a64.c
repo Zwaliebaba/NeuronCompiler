@@ -121,12 +121,41 @@ static const TestA64Case TEST_A64_CASES[] = {
   {A64OpLDRWui, 9, ZR, ZR, ZR, 0x2, 0, 0, 0, 0, 0xb9400be9, "ldr\tw9, [sp, #0x8]"},
   {A64OpLDRXui, 9, ZR, ZR, ZR, 0x2, 0, 0, 0, 0, 0xf9400be9, "ldr\tx9, [sp, #0x10]"},
   {A64OpLDRXui, 15, ZR, ZR, ZR, 0xfff, 0, 0, 0, 0, 0xf97fffef, "ldr\tx15, [sp, #0x7ff8]"},
+  {A64OpSTRWui, 0, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0xb90003e0, "str\tw0, [sp]"},
+  {A64OpSTRWui, 9, ZR, ZR, ZR, 0x2, 0, 0, 0, 0, 0xb9000be9, "str\tw9, [sp, #0x8]"},
+  {A64OpSTRWui, ZR, ZR, ZR, ZR, 0x1, 0, 0, 0, 0, 0xb90007ff, "str\twzr, [sp, #0x4]"},
+  {A64OpSTRXui, 9, ZR, ZR, ZR, 0x2, 0, 0, 0, 0, 0xf9000be9, "str\tx9, [sp, #0x10]"},
+  {A64OpSTRXui, 23, ZR, ZR, ZR, 0x4, 0, 0, 0, 0, 0xf90013f7, "str\tx23, [sp, #0x20]"},
+  {A64OpSTRXui, 15, 29, ZR, ZR, 0xfff, 0, 0, 0, 0, 0xf93fffaf, "str\tx15, [x29, #0x7ff8]"},
+  {A64OpLDRXui, 9, 29, ZR, ZR, 0x2, 0, 0, 0, 0, 0xf9400ba9, "ldr\tx9, [x29, #0x10]"},
+  {A64OpSTPXpre, 19, ZR, 20, ZR, 0xfffffffa, 0, 0, 0, 0, 0xa9bd53f3, "stp\tx19, x20, [sp, #-0x30]!"},
+  {A64OpSTPXpre, 29, ZR, 30, ZR, 0xffffffc2, 0, 0, 0, 0, 0xa9a17bfd, "stp\tx29, x30, [sp, #-0x1f0]!"},
+  {A64OpSTPXpre, 29, ZR, 30, ZR, 0xffffffc0, 0, 0, 0, 0, 0xa9a07bfd, "stp\tx29, x30, [sp, #-0x200]!"},
+  {A64OpSTPXi, 21, ZR, 22, ZR, 0x2, 0, 0, 0, 0, 0xa9015bf5, "stp\tx21, x22, [sp, #0x10]"},
+  {A64OpSTPXi, 29, ZR, 30, ZR, 0x0, 0, 0, 0, 0, 0xa9007bfd, "stp\tx29, x30, [sp]"},
+  {A64OpLDPXpost, 29, ZR, 30, ZR, 0x3e, 0, 0, 0, 0, 0xa8df7bfd, "ldp\tx29, x30, [sp], #0x1f0"},
+  {A64OpLDPXpost, 19, ZR, 20, ZR, 0x6, 0, 0, 0, 0, 0xa8c353f3, "ldp\tx19, x20, [sp], #0x30"},
+  {A64OpLDPXi, 21, ZR, 22, ZR, 0x2, 0, 0, 0, 0, 0xa9415bf5, "ldp\tx21, x22, [sp, #0x10]"},
+  {A64OpLDPXi, 29, ZR, 30, ZR, 0x0, 0, 0, 0, 0, 0xa9407bfd, "ldp\tx29, x30, [sp]"},
+  {A64OpSTRXpre, 19, ZR, ZR, ZR, 0xfffffff0, 0, 0, 0, 0, 0xf81f0ff3, "str\tx19, [sp, #-0x10]!"},
+  {A64OpLDRXpost, 19, ZR, ZR, ZR, 0x10, 0, 0, 0, 0, 0xf84107f3, "ldr\tx19, [sp], #0x10"},
+  {A64OpADDXri, 29, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0x910003fd, "mov\tx29, sp"},
+  {A64OpADDXri, ZR, 29, ZR, ZR, 0x0, 0, 0, 0, 0, 0x910003bf, "mov\tsp, x29"},
+  {A64OpSUBXri, ZR, ZR, ZR, ZR, 0x20, 0, 0, 0, 0, 0xd10083ff, "sub\tsp, sp, #0x20"},
+  {A64OpADDXri, ZR, ZR, ZR, ZR, 0x210, 0, 0, 0, 0, 0x910843ff, "add\tsp, sp, #0x210"},
+  {A64OpSUBXri, ZR, ZR, ZR, ZR, 0xff0, 0, 0, 0, 0, 0xd13fc3ff, "sub\tsp, sp, #0xff0"},
+  /* llvm-objdump prints a bl's relocated target; the listing names the callee (Design/06 §5). */
+  {A64OpBL, ZR, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0x94000000, "bl\tg"},
   {A64OpRET, ZR, ZR, ZR, ZR, 0x0, 0, 0, 0, 0, 0xd65f03c0, "ret"},
 };
 // clang-format on
 
 void TestA64(void)
 {
+  static const NirCallee CALLEES[] = {{"g"}};
+  A64Func func;
+  A64FuncInit(&func);
+  func.callees = CALLEES;
   for (size_t i = 0; i < sizeof TEST_A64_CASES / sizeof TEST_A64_CASES[0]; i++)
   {
     const TestA64Case* c = &TEST_A64_CASES[i];
@@ -144,8 +173,9 @@ void TestA64(void)
     insn.cond = c->cond;
     TEST_EQ(A64Encode(&insn), c->word);
     Buf text = {0};
-    A64Print(&insn, &text);
+    A64Print(&func, &insn, &text);
     TEST_EQ_TEXT(BufText(&text), c->text);
     BufFree(&text);
   }
+  A64FuncFree(&func);
 }

@@ -4,7 +4,8 @@
  *   A64_INSN(id,        encoding,   form,    width, mnemonic)
  *
  * Forms: Rrr (rd, rn, rm), Rrrr (rd, rn, rm, ra), Rri12 (rd, rn, imm12), Csel (rd, rn, rm, cond),
- * MovWide (rd, imm16, hw), Bfm (rd, rn, immr, imms), LdrUi (rt, rn, scaled imm12), None. */
+ * MovWide (rd, imm16, hw), Bfm (rd, rn, immr, imms), LdrUi and StrUi (rt, rn, scaled imm12), Pair
+ * (rt, rt2, rn, scaled imm7), PrePost (rt, rn, imm9 with writeback), Call (imm26), None. */
 
 A64_INSN(ADDWrs,    0x0B000000, Rrr,     W, "add")
 A64_INSN(ADDXrs,    0x8B000000, Rrr,     X, "add")
@@ -56,4 +57,13 @@ A64_INSN(UBFMWri,   0x53000000, Bfm,     W, "ubfm")
 A64_INSN(UBFMXri,   0xD3400000, Bfm,     X, "ubfm")
 A64_INSN(LDRWui,    0xB9400000, LdrUi,   W, "ldr")
 A64_INSN(LDRXui,    0xF9400000, LdrUi,   X, "ldr")
+A64_INSN(STRWui,    0xB9000000, StrUi,   W, "str")
+A64_INSN(STRXui,    0xF9000000, StrUi,   X, "str")
+A64_INSN(STRXpre,   0xF8000C00, PrePost, X, "str")
+A64_INSN(LDRXpost,  0xF8400400, PrePost, X, "ldr")
+A64_INSN(STPXi,     0xA9000000, Pair,    X, "stp")
+A64_INSN(STPXpre,   0xA9800000, Pair,    X, "stp")
+A64_INSN(LDPXi,     0xA9400000, Pair,    X, "ldp")
+A64_INSN(LDPXpost,  0xA8C00000, Pair,    X, "ldp")
+A64_INSN(BL,        0x94000000, Call,    X, "bl")
 A64_INSN(RET,       0xD65F03C0, None,    X, "ret")

@@ -6,6 +6,7 @@
 typedef struct Lowerer
 {
   NirFunc* func;
+  Arena* arena;    /* the function arena */
   u32* slotValues; /* the current NIR value of each variable, by slot; NIR_NONE before assignment */
   bool returned;   /* a return was lowered: the rest of the straight-line body is unreachable */
 } Lowerer;
@@ -479,6 +480,28 @@ static u32 LowerIncDec(Lowerer* _lowerer, const AstExpr* _expr)
   return op == AstOpPreInc || op == AstOpPreDec ? updated : old;
 }
 
+/* Arguments are evaluated left to right and converted as if by assignment to the parameter types. The
+ * ABI leaves the bits above a narrow result unspecified, so it is re-extended here, as a narrow
+ * parameter is on entry (Design/06 §3). */
+static u32 LowerCall(Lowerer* _lowerer, const AstExpr* _expr)
+{
+  const Type* funcType = _expr->decl->type;
+  NC_ASSERT(funcType->paramCount == _expr->argCount);
+  u32* args = ARENA_NEW_ARRAY(_lowerer->arena, u32, _expr->argCount + 1u);
+  for (u32 i = 0; i < _expr->argCount; i++)
+  {
+    args[i] = LowerTo(_lowerer, _expr->args[i], funcType->paramTypes[i]);
+  }
+  const Type* returnType = funcType->returnType;
+  u32 result = NirAddCall(_lowerer->func, LowerType(returnType), _expr->decl->name, args, _expr->argCount);
+  if (returnType->kind == (u8)TypeKindVoid)
+  {
+    return NIR_NONE;
+  }
+  u32 bitWidth = TypeBitWidth(returnType);
+  return bitWidth < 32u ? LowerExtend(_lowerer, result, bitWidth, TypeIsSigned(returnType)) : result;
+}
+
 static u32 LowerExpr(Lowerer* _lowerer, const AstExpr* _expr)
 {
   u32 result = NIR_NONE;
@@ -546,7 +569,10 @@ static u32 LowerExpr(Lowerer* _lowerer, const AstExpr* _expr)
     (void)LowerExpr(_lowerer, _expr->lhs);
     result = LowerExpr(_lowerer, _expr->rhs);
     break;
-  default: /* calls are rejected by sema in the first slice */
+  case AstExprKindCall:
+    result = LowerCall(_lowerer, _expr);
+    break;
+  default:
     NC_ASSERT(false);
     break;
   }
@@ -606,6 +632,7 @@ void LowerFunction(const AstDecl* _decl, Arena* _arena, NirFunc* _func)
   Lowerer lowerer;
   memset(&lowerer, 0, sizeof lowerer);
   lowerer.func = _func;
+  lowerer.arena = _arena;
   lowerer.slotValues = ARENA_NEW_ARRAY(_arena, u32, _decl->slotCount + 1u);
 
   /* The ABI leaves the bits above a narrow argument unspecified, so re-extend it on entry (Design/06 §3). */

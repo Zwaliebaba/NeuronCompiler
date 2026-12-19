@@ -69,7 +69,7 @@ struct AstExpr
   AstExpr* third;     /* Cond: the false arm */
   u64 value;          /* Const */
   const char* name;   /* Name */
-  AstDecl* decl;      /* Name: set by sema */
+  AstDecl* decl;      /* Name, Call: the declaration, set by sema */
   const Type* toType; /* Cast */
   AstExpr** args;     /* Call */
   u32 argCount;       /* Call */
@@ -107,6 +107,7 @@ struct AstDecl
   u8 isStatic;
   u8 isConst;
   u8 isDefinition;
+  u8 isUsed; /* Func: called somewhere in the unit, set by sema */
   u32 offset;
   const char* name; /* nullptr for an unnamed parameter */
   const Type* type;

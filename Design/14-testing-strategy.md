@@ -12,7 +12,7 @@ A compiler test is only as good as its oracle, the independent answer it is comp
 | `LINK.EXE` and native execution on Windows on Arm | That the object is acceptable to the real linker, and that the program it links runs and exits with 0 | `tests/windows/accept.cmd` |
 | `llvm-readobj`, `dumpbin` | Header fields fixed by the PE/COFF specification: machine type, section flags, relocations | `build.cmd test-link`, `tests/windows/accept.cmd` |
 | `lld-link` | A second linker, as a cross-check on the first | `build.cmd test-link` |
-| `RtlVirtualUnwind` | That unwind data describes the frame the code builds | Not yet: leaf functions without a frame need no unwind data. Arrives with frames ([15](15-roadmap.md) M3). |
+| `RtlVirtualUnwind`, `RtlCaptureStackBackTrace` | That unwind data describes the frame the code builds, at every instruction | `ncc-uwcheck` in `build.cmd test-link` and `tests/windows/accept.cmd`; the stack walk in `tests/accept/calls_driver.c` (Q-40) |
 
 LLVM 18.1.3's Windows ARM64 release ships no `llvm-mc` (Q-37). The encoder's golden rows are therefore generated outside CI with `llvm-mc` 18 and checked in, and CI compares the listing of every compiled acceptance input against `llvm-objdump` instead, instruction by instruction. The two together cover both directions: the goldens pin the encoder to the assembler, and the listing differential pins the printed text to the bytes that were actually written.
 
@@ -20,9 +20,9 @@ LLVM 18.1.3's Windows ARM64 release ships no `llvm-mc` (Q-37). The encoder's gol
 
 **Unit tests** (`tests/unit/`, `build.cmd test`) run in-process in `ncc-test.exe`. They cover the core facilities, the lexer, the encoder against its goldens, and the compiler end to end from source text to the printed instruction sequence, the object layout and the exact text of each diagnostic. A compile test that expects an instruction sequence states it in full, so a change in selection or allocation is visible in review; such an expectation is a regression guard, not a requirement, and is updated when a better sequence is correct.
 
-**Link tests** (`build.cmd test-link`) compile every `tests/accept/<name>.c` with `ncc /O2 /FA`, check the machine type, run the listing differential, link the object with its `<name>_driver.c` (compiled by `cl`) using `lld-link`, and run the program.
+**Link tests** (`build.cmd test-link`) compile every `tests/accept/<name>.c` with `ncc /O2 /FA`, check the machine type, run the listing differential, run `ncc-uwcheck` on the object, link the object with its `<name>_driver.c` (compiled by `cl`) using `lld-link`, and run the program.
 
-**Acceptance** (`tests/windows/accept.cmd`) runs the first executable test from `compiler_prompt.md` verbatim, then every `tests/accept` pair at `/Od` and `/O2`, linked with `LINK.EXE` and run natively. A driver computes each result twice, once through the `ncc` function and once through a reference copy compiled by `cl`, over a table of inputs that includes the wraparound and sign boundaries, and returns nonzero on the first mismatch.
+**Acceptance** (`tests/windows/accept.cmd`) runs the first executable test from `compiler_prompt.md` verbatim, then every `tests/accept` pair at `/Od` and `/O2`, checked with `ncc-uwcheck`, linked with `LINK.EXE` and run natively. A driver computes each result twice, once through the `ncc` function and once through a reference copy compiled by `cl`, over a table of inputs that includes the wraparound and sign boundaries, and returns nonzero on the first mismatch.
 
 **Diagnostics** are tested by text: the unit tests check the stable id, the position and the message.
 

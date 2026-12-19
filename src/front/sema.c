@@ -167,6 +167,51 @@ static void SemaAssign(Sema* _sema, AstExpr* _expr)
   _expr->hasSideEffects = 1;
 }
 
+/* A call names a declared function and passes one integer argument per parameter, each converted as
+ * if by assignment to the parameter's type (C23 §6.5.2.2). The callee is always a function designator:
+ * there are no function pointers yet. */
+static void SemaCall(Sema* _sema, AstExpr* _expr)
+{
+  _expr->type = TypeBasic(TypeKindInt);
+  _expr->hasSideEffects = 1;
+  const AstExpr* callee = _expr->lhs;
+  AstDecl* decl = nullptr;
+  if (callee->kind != (u8)AstExprKindName)
+  {
+    SemaReport(_sema, callee->offset, DiagIdNotAFunction);
+  }
+  else
+  {
+    decl = SemaLookup(_sema, callee->name);
+    if (decl == nullptr)
+    {
+      SemaReport(_sema, callee->offset, DiagIdUndeclared, callee->name);
+    }
+    else if (decl->kind != (u8)AstDeclKindFunc)
+    {
+      SemaReport(_sema, callee->offset, DiagIdNotAFunction);
+      decl = nullptr;
+    }
+  }
+  for (u32 i = 0; i < _expr->argCount; i++)
+  {
+    SemaExpr(_sema, _expr->args[i]);
+    SemaRequireInteger(_sema, _expr->args[i], "()");
+  }
+  if (decl != nullptr)
+  {
+    const Type* funcType = decl->type;
+    if (funcType->paramCount != _expr->argCount)
+    {
+      SemaReport(_sema, _expr->offset, DiagIdArgumentCount, decl->name, (unsigned)funcType->paramCount, (unsigned)_expr->argCount);
+    }
+    decl->isUsed = 1;
+    _expr->decl = decl;
+    _expr->type = funcType->returnType;
+  }
+  _expr->opType = _expr->type;
+}
+
 static void SemaExpr(Sema* _sema, AstExpr* _expr)
 {
   switch ((AstExprKind)_expr->kind)
@@ -263,30 +308,8 @@ static void SemaExpr(Sema* _sema, AstExpr* _expr)
     _expr->hasSideEffects = (u8)(_expr->lhs->hasSideEffects | _expr->rhs->hasSideEffects);
     break;
   case AstExprKindCall:
-  {
-    _expr->type = TypeBasic(TypeKindInt);
-    const AstExpr* callee = _expr->lhs;
-    if (callee->kind == (u8)AstExprKindName)
-    {
-      AstDecl* decl = SemaLookup(_sema, callee->name);
-      if (decl == nullptr)
-      {
-        SemaReport(_sema, callee->offset, DiagIdUndeclared, callee->name);
-      }
-      else if (decl->kind == (u8)AstDeclKindFunc)
-      {
-        _expr->type = decl->type->returnType;
-      }
-    }
-    for (u32 i = 0; i < _expr->argCount; i++)
-    {
-      SemaExpr(_sema, _expr->args[i]);
-    }
-    SemaReport(_sema, _expr->offset, DiagIdCallNotSupported);
-    _expr->opType = _expr->type;
-    _expr->hasSideEffects = 1;
+    SemaCall(_sema, _expr);
     break;
-  }
   default:
     NC_ASSERT(false);
     break;
@@ -462,6 +485,15 @@ void SemaUnit(const Source* _source, Diag* _diag, AstUnit* _unit)
     if (decl->isDefinition)
     {
       SemaFunctionBody(&sema, decl);
+    }
+  }
+  /* A function with internal linkage that is used needs a definition in this unit (C23 §6.9). */
+  for (u32 i = 0; i < sema.globals.count; i++)
+  {
+    const AstDecl* decl = sema.globals.items[i].decl;
+    if (decl->isStatic && !decl->isDefinition && decl->isUsed)
+    {
+      SemaReport(&sema, decl->offset, DiagIdStaticNotDefined, decl->name);
     }
   }
   VEC_FREE(&sema.globals);

@@ -162,6 +162,94 @@ static void TestCompileObject(void)
   TestCompileFree(&result);
 }
 
+/* Compiles `_source` and checks that the listing contains `_text`. */
+static void TestCompileContains(const char* _source, const char* _text, int _line)
+{
+  TestCompileResult result;
+  TestCompileRun(_source, LexLanguageC23, &result);
+  TestCheck(result.ok, __FILE__, _line, "compiles");
+  TestCheck(strstr(BufText(&result.listing), _text) != nullptr, __FILE__, _line, _text);
+  TestCompileFree(&result);
+}
+
+/* A call and its frame: .text with a BRANCH26 relocation to an undefined g, and .pdata whose one entry
+ * holds packed unwind data with an ADDR32NB relocation to f (Design/08 §3-§4, Design/09 §4). */
+static void TestCompileCallObject(void)
+{
+  TestCompileResult result;
+  TestCompileRun("int g(int); int f(int a) { return g(a) + 1; }", LexLanguageC23, &result);
+  TEST_CHECK(result.ok);
+  const Buf* object = &result.object;
+  u32 textOffset = 20u + 3u * 40u;
+  u32 textRelocs = textOffset + 24u;
+  u32 pdataOffset = textRelocs + 10u;
+  u32 pdataRelocs = pdataOffset + 8u;
+  TEST_CHECK(object->sizeBytes > pdataRelocs + 10u);
+  if (object->sizeBytes <= pdataRelocs + 10u)
+  {
+    TestCompileFree(&result);
+    return;
+  }
+  TEST_EQ(TestCompileReadU16(object, 2), 3); /* .text, .pdata and .drectve */
+  TEST_EQ(BufReadU32(object, 12), 8);        /* three section symbols with aux records, f and g */
+  TEST_EQ(BufReadU32(object, 20 + 16), 24);
+  TEST_EQ(BufReadU32(object, 20 + 24), textRelocs);
+  TEST_EQ(TestCompileReadU16(object, 20 + 32), 1);
+  TEST_EQ(BufReadU32(object, textOffset + 8u), 0x94000000u); /* bl g */
+  TEST_EQ(BufReadU32(object, textRelocs), 8);
+  TEST_EQ(BufReadU32(object, textRelocs + 4u), 7); /* g */
+  TEST_EQ(TestCompileReadU16(object, textRelocs + 8u), IMAGE_REL_ARM64_BRANCH26);
+  TEST_CHECK(memcmp(object->bytes + 60, ".pdata\0\0", 8) == 0);
+  TEST_EQ(BufReadU32(object, 60 + 16), 8);
+  TEST_EQ(BufReadU32(object, 60 + 20), pdataOffset);
+  TEST_EQ(BufReadU32(object, 60 + 24), pdataRelocs);
+  TEST_EQ(BufReadU32(object, 60 + 36), 0x40300040u);
+  TEST_EQ(BufReadU32(object, pdataOffset), 0);
+  TEST_EQ(BufReadU32(object, pdataOffset + 4u), 0x00E00019u); /* 6 words, CR = 3, 16 bytes: LLVM 18 */
+  TEST_EQ(BufReadU32(object, pdataRelocs), 0);
+  TEST_EQ(BufReadU32(object, pdataRelocs + 4u), 6); /* f */
+  TEST_EQ(TestCompileReadU16(object, pdataRelocs + 8u), IMAGE_REL_ARM64_ADDR32NB);
+  u32 symbolTableOffset = BufReadU32(object, 8);
+  u32 gSymbol = symbolTableOffset + 7u * 18u;
+  TEST_CHECK(memcmp(object->bytes + gSymbol, "g\0\0\0\0\0\0\0", 8) == 0);
+  TEST_EQ(TestCompileReadU16(object, gSymbol + 12u), IMAGE_SYM_UNDEFINED);
+  TEST_EQ(object->bytes[gSymbol + 16u], IMAGE_SYM_CLASS_EXTERNAL);
+  TestCompileFree(&result);
+}
+
+/* An outgoing argument area needs the full form: .xdata holds the record and .pdata points at it through
+ * the .xdata section's symbol (Design/09 §4). The words are LLVM 18's for the same instructions. */
+static void TestCompileXdataObject(void)
+{
+  TestCompileResult result;
+  TestCompileRun("int h(int, int, int, int, int, int, int, int, int);\nint f(void) { return h(1, 2, 3, 4, 5, 6, 7, 8, 9); }\n",
+                 LexLanguageC23, &result);
+  TEST_CHECK(result.ok);
+  const Buf* object = &result.object;
+  u32 textOffset = 20u + 4u * 40u;
+  u32 xdataOffset = textOffset + 17u * 4u + 10u;
+  u32 pdataOffset = xdataOffset + 8u;
+  u32 pdataRelocs = pdataOffset + 8u;
+  TEST_CHECK(object->sizeBytes > pdataRelocs + 20u);
+  if (object->sizeBytes <= pdataRelocs + 20u)
+  {
+    TestCompileFree(&result);
+    return;
+  }
+  TEST_EQ(TestCompileReadU16(object, 2), 4); /* .text, .xdata, .pdata and .drectve */
+  TEST_CHECK(memcmp(object->bytes + 60, ".xdata\0\0", 8) == 0);
+  TEST_EQ(BufReadU32(object, 60 + 20), xdataOffset);
+  TEST_EQ(BufReadU32(object, xdataOffset), 0x08600011u);
+  TEST_EQ(BufReadU32(object, xdataOffset + 4u), 0xE481E101u);
+  TEST_CHECK(memcmp(object->bytes + 100, ".pdata\0\0", 8) == 0);
+  TEST_EQ(TestCompileReadU16(object, 100 + 32), 2);
+  TEST_EQ(BufReadU32(object, pdataOffset + 4u), 0); /* the record's offset in .xdata */
+  TEST_EQ(BufReadU32(object, pdataRelocs + 10u), 4);
+  TEST_EQ(BufReadU32(object, pdataRelocs + 14u), 2); /* the .xdata section's symbol */
+  TEST_EQ(TestCompileReadU16(object, pdataRelocs + 18u), IMAGE_REL_ARM64_ADDR32NB);
+  TestCompileFree(&result);
+}
+
 void TestCompile(void)
 {
   /* The first test of compiler_prompt.md, and variations on it. */
@@ -199,10 +287,39 @@ void TestCompile(void)
   TestCompileCode("int f(void) { return (3 + 4) * 2 - (10 >> 1) + !0 + (7 / 0) + (unsigned char)511; }", "mov w0, #0x109\nret\n", __LINE__);
   TestCompileCode("static int g(int a) { return a; }", "ret\n", __LINE__);
 
+  TestCompileCode("int g(int); int f(int a) { return g(a) + 1; }",
+                  "stp x29, x30, [sp, #-0x10]!\nmov x29, sp\nbl g\nadd w0, w0, #0x1\nldp x29, x30, [sp], #0x10\nret\n", __LINE__);
+  TestCompileCode("int g(int); int f(int a) { return g(a) + a; }",
+                  "str x19, [sp, #-0x10]!\nstp x29, x30, [sp, #-0x10]!\nmov x29, sp\nmov w19, w0\nmov w0, w19\nbl g\nadd w0, w0, w19\n"
+                  "ldp x29, x30, [sp], #0x10\nldr x19, [sp], #0x10\nret\n",
+                  __LINE__);
+  TestCompileCode("int h(int, int, int, int, int, int, int, int, int); int f(void) { return h(1, 2, 3, 4, 5, 6, 7, 8, 9); }",
+                  "stp x29, x30, [sp, #-0x10]!\nmov x29, sp\nsub sp, sp, #0x10\nmov w0, #0x1\nmov w1, #0x2\nmov w2, #0x3\nmov w3, #0x4\n"
+                  "mov w4, #0x5\nmov w5, #0x6\nmov w6, #0x7\nmov w7, #0x8\nmov w8, #0x9\nstr w8, [sp]\nbl h\nmov sp, x29\n"
+                  "ldp x29, x30, [sp], #0x10\nret\n",
+                  __LINE__);
+  TestCompileCode("int k(int); int f(int a, int b, int c, int d, int e, int g, int h, int i, int j) { return k(j); }",
+                  "stp x29, x30, [sp, #-0x10]!\nmov x29, sp\nldr w0, [x29, #0x10]\nbl k\nldp x29, x30, [sp], #0x10\nret\n", __LINE__);
+  TestCompileContains("int g(int); int f(int a) { return g(a) + 1; }", "// unwind f: frame 16 bytes, packed 00e00019", __LINE__);
+  TestCompileContains("static int g(int a); int f(int a) { return g(a); } static int g(int a) { return a; }", "\tbl\tg", __LINE__);
+  TestCompileContains(
+    "int f(int a) { int t0 = a + 1; int t1 = a + 2; int t2 = a + 3; int t3 = a + 4; int t4 = a + 5; int t5 = a + 6; int t6 = a + 7; int t7 "
+    "= a + 8; int t8 = a + 9; int t9 = a + 10; int t10 = a + 11; int t11 = a + 12; int t12 = a + 13; int t13 = a + 14; int t14 = a + 15; "
+    "int t15 = a + 16; int t16 = a + 17; int t17 = a + 18; int t18 = a + 19; int t19 = a + 20; int t20 = a + 21; int t21 = a + 22; int t22 "
+    "= a + 23; int t23 = a + 24; int t24 = a + 25; int t25 = a + 26; int t26 = a + 27; int t27 = a + 28; int t28 = a + 29; int t29 = a + "
+    "30; return t0 + t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8 + t9 + t10 + t11 + t12 + t13 + t14 + t15 + t16 + t17 + t18 + t19 + t20 + t21 + "
+    "t22 + t23 + t24 + t25 + t26 + t27 + t28 + t29; }",
+    "[x29, #0x", __LINE__);
   TestCompileObject();
+  TestCompileCallObject();
+  TestCompileXdataObject();
 
   TestCompileError("int f(void) { return x; }", 2040, __LINE__);
-  TestCompileError("int g(void); int f(void) { return g(); }", 2022, __LINE__);
+  TestCompileError("int g(int); int f(void) { return g(); }", 2053, __LINE__);
+  TestCompileError("int f(int a) { return a(1); }", 2054, __LINE__);
+  TestCompileError("static int g(int); int f(void) { return g(1); }", 2055, __LINE__);
+  TestCompileError("void g(int); int f(int a) { return g(a) + 1; }", 2047, __LINE__);
+  TestCompileError("int f(void) { return g(1); }", 2040, __LINE__);
   TestCompileError("int f(void) { if (1) return 0; return 1; }", 2023, __LINE__);
   TestCompileError("int f(int a) { int a = 1; return a; }", 2041, __LINE__);
   TestCompileError("int f(void) { const int c = 1; c = 2; return c; }", 2043, __LINE__);
@@ -224,4 +341,20 @@ void TestCompile(void)
   TEST_CHECK(strstr(BufText(&result.listing), ".globl\tg") == nullptr);
   TEST_CHECK(strstr(BufText(&result.listing), ".globl\tf") != nullptr);
   TestCompileFree(&result);
+
+  /* 520 arguments need 4096 bytes of outgoing area, which needs stack probes (Design/09 §2). */
+  Buf source = {0};
+  BufAppendText(&source, "int h(int");
+  for (u32 i = 1; i < 520u; i++)
+  {
+    BufAppendText(&source, ", int");
+  }
+  BufAppendText(&source, "); int f(void) { return h(0");
+  for (u32 i = 1; i < 520u; i++)
+  {
+    BufAppendText(&source, ", 0");
+  }
+  BufAppendText(&source, "); }");
+  TestCompileError(BufText(&source), 2031, __LINE__);
+  BufFree(&source);
 }

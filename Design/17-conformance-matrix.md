@@ -18,7 +18,7 @@ Last reviewed 2026-12-18, at milestone M1 ([15](15-roadmap.md)).
 | 6.4.4.1 | Integer constants | Partial | `test_lex.c` | Decimal, octal, hexadecimal and binary, digit separators, the `u`, `l` and `ll` suffixes and the type-selection table for LLP64. The `wb` suffixes are NC2002 until `_BitInt` exists. |
 | 6.4.4.2–6.4.5 | Floating, character, string literals | No | `test_lex.c` | NC2011. |
 | 6.4.6 | Punctuators | Yes | `test_lex.c` | Digraphs are not yet recognized. |
-| 6.5.2.2 | Function calls | No | `test_compile.c` | NC2022 (M3). |
+| 6.5.2.2 | Function calls | Partial | `test_compile.c`, `calls.c` | Calls of a named function with a prototype and integer arguments, in both directions with MSVC; any number of arguments. Arguments are converted as if by assignment. Calls through pointers and variadic calls are M6. NC2053–NC2055. |
 | 6.5.2.4, 6.5.3.1 | Increment and decrement | Yes | `ops.c` | |
 | 6.5.3.3 | Unary arithmetic | Yes | `ops.c` | |
 | 6.5.3.4, 6.5.3.5 | `sizeof`, `alignof` | No | | NC2023. |

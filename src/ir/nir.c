@@ -40,6 +40,8 @@ void NirInit(NirFunc* _func, const char* _name, bool _isStatic, NirType _returnT
 void NirFree(NirFunc* _func)
 {
   VEC_FREE(&_func->values);
+  VEC_FREE(&_func->callArgs);
+  VEC_FREE(&_func->callees);
 }
 
 u32 NirTypeBitWidth(NirType _type)
@@ -81,6 +83,41 @@ const NirValue* NirGet(const NirFunc* _func, u32 _value)
   return &_func->values.items[_value];
 }
 
+u32 NirAddCall(NirFunc* _func, NirType _type, const char* _callee, const u32* _args, u32 _argCount)
+{
+  u32 calleeIndex = 0;
+  while (calleeIndex < _func->callees.count && strcmp(_func->callees.items[calleeIndex].name, _callee) != 0)
+  {
+    calleeIndex++;
+  }
+  if (calleeIndex == _func->callees.count)
+  {
+    NirCallee callee = {_callee};
+    VEC_PUSH(&_func->callees, callee);
+  }
+  u32 argStart = _func->callArgs.count;
+  for (u32 i = 0; i < _argCount; i++)
+  {
+    VEC_PUSH(&_func->callArgs, _args[i]);
+  }
+  return NirAdd(_func, NirOpCall, _type, argStart, _argCount, NIR_NONE, calleeIndex);
+}
+
+u32 NirOperands(const NirFunc* _func, const NirValue* _value, const u32** _operands)
+{
+  NC_ASSERT((u32)_value->op < (u32)NirOpCount);
+  if (_value->op != (u8)NirOpCall)
+  {
+    *_operands = _value->operands;
+    return NIR_OP_INFO[_value->op].operandCount;
+  }
+  u32 argStart = _value->operands[0];
+  u32 argCount = _value->operands[1];
+  NC_ASSERT((u64)argStart + argCount <= _func->callArgs.count);
+  *_operands = argCount == 0 ? nullptr : &_func->callArgs.items[argStart];
+  return argCount;
+}
+
 const char* NirOpName(NirOp _op)
 {
   NC_ASSERT((u32)_op < (u32)NirOpCount);
@@ -98,11 +135,31 @@ static bool NirIsInt(u8 _type)
   return _type == (u8)NirTypeI32 || _type == (u8)NirTypeI64;
 }
 
+/* A call's arguments are integers defined before it; its result is an integer or void. */
+static void NirVerifyCall(const NirFunc* _func, u32 _index)
+{
+  const NirValue* value = &_func->values.items[_index];
+  NC_ASSERT(value->type == (u8)NirTypeVoid || NirIsInt(value->type));
+  NC_ASSERT(value->operands[2] == NIR_NONE && value->imm < _func->callees.count);
+  const u32* args = nullptr;
+  u32 argCount = NirOperands(_func, value, &args);
+  for (u32 i = 0; i < argCount; i++)
+  {
+    NC_ASSERT(args[i] != NIR_NONE && args[i] < _index);
+    NC_ASSERT(NirIsInt(_func->values.items[args[i]].type));
+  }
+}
+
 static void NirVerifyValue(const NirFunc* _func, u32 _index)
 {
   const NirValue* value = &_func->values.items[_index];
   NirOp op = (NirOp)value->op;
   NC_ASSERT((u32)op < (u32)NirOpCount);
+  if (op == NirOpCall)
+  {
+    NirVerifyCall(_func, _index);
+    return;
+  }
   u32 operandCount = NIR_OP_INFO[op].operandCount;
   u8 operandTypes[NIR_MAX_OPERANDS] = {0, 0, 0};
   for (u32 i = 0; i < NIR_MAX_OPERANDS; i++)
@@ -196,6 +253,22 @@ void NirPrint(const NirFunc* _func, Buf* _out)
       BufAppendText(_out, "  ");
     }
     BufAppendText(_out, NIR_OP_INFO[op].spelling);
+    if (op == NirOpCall)
+    {
+      const u32* args = nullptr;
+      u32 argCount = NirOperands(_func, value, &args);
+      if (value->type != (u8)NirTypeVoid)
+      {
+        BufFormat(_out, " %s", NIR_TYPE_NAMES[value->type]);
+      }
+      BufFormat(_out, " @%s(", _func->callees.items[value->imm].name);
+      for (u32 k = 0; k < argCount; k++)
+      {
+        BufFormat(_out, "%s%%%u", k == 0 ? "" : ", ", (unsigned)args[k]);
+      }
+      BufAppendText(_out, ")\n");
+      continue;
+    }
     if (op == NirOpCmp)
     {
       BufFormat(_out, " %s", NIR_COND_NAMES[value->cond]);

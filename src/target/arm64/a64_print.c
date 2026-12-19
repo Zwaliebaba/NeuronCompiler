@@ -164,7 +164,36 @@ static void A64PrintBfm(const A64Insn* _insn, Buf* _out, bool _is64)
   }
 }
 
-void A64Print(const A64Insn* _insn, Buf* _out)
+/* `[base, #offset]` with LLVM's spelling: sp for register 31, no offset when it is zero. */
+static void A64PrintAddress(Buf* _out, u32 _base, i32 _offsetBytes)
+{
+  BufAppendText(_out, "[");
+  A64PrintReg(_out, _base, true, true);
+  if (_offsetBytes != 0)
+  {
+    BufAppendText(_out, ", ");
+    A64PrintSignedHex(_out, _offsetBytes);
+  }
+  BufAppendText(_out, "]");
+}
+
+/* A pre-indexed access prints `[base, #offset]!`, a post-indexed one `[base], #offset`. */
+static void A64PrintIndexed(Buf* _out, u32 _base, i32 _offsetBytes, bool _isPost)
+{
+  if (_isPost)
+  {
+    A64PrintAddress(_out, _base, 0);
+    BufAppendText(_out, ", ");
+    A64PrintSignedHex(_out, _offsetBytes);
+  }
+  else
+  {
+    A64PrintAddress(_out, _base, _offsetBytes);
+    BufAppendText(_out, "!");
+  }
+}
+
+void A64Print(const A64Func* _func, const A64Insn* _insn, Buf* _out)
 {
   NC_ASSERT(_insn->op < (u16)A64OpCount);
   A64Op op = (A64Op)_insn->op;
@@ -217,6 +246,16 @@ void A64Print(const A64Insn* _insn, Buf* _out)
   case A64FormRri12:
   {
     bool isCompare = (op == A64OpSUBSWri || op == A64OpSUBSXri) && _insn->rd == A64_REG_ZR;
+    bool isAdd = op == A64OpADDWri || op == A64OpADDXri;
+    if (isAdd && _insn->imm == 0 && (_insn->rd == A64_REG_ZR || _insn->rn == A64_REG_ZR))
+    {
+      /* mov to or from sp is add #0 */
+      BufAppendText(_out, "mov\t");
+      A64PrintReg(_out, _insn->rd, is64, true);
+      BufAppendText(_out, ", ");
+      A64PrintReg(_out, _insn->rn, is64, true);
+      break;
+    }
     if (isCompare)
     {
       BufAppendText(_out, "cmp\t");
@@ -257,19 +296,38 @@ void A64Print(const A64Insn* _insn, Buf* _out)
     A64PrintBfm(_insn, _out, is64);
     break;
   case A64FormLdrUi:
-  {
+  case A64FormStrUi:
     BufFormat(_out, "%s\t", mnemonic);
     A64PrintReg(_out, _insn->rd, is64, false);
-    BufAppendText(_out, ", [");
-    A64PrintReg(_out, _insn->rn, true, true);
-    u32 offsetBytes = _insn->imm * (is64 ? 8u : 4u);
-    if (offsetBytes != 0)
+    BufAppendText(_out, ", ");
+    A64PrintAddress(_out, _insn->rn, (i32)(_insn->imm * (is64 ? 8u : 4u)));
+    break;
+  case A64FormPair:
+  {
+    BufFormat(_out, "%s\t", mnemonic);
+    A64PrintRegs(_out, true, 2, (const u32[]){_insn->rd, _insn->rm});
+    BufAppendText(_out, ", ");
+    i32 offsetBytes = (i32)_insn->imm * 8;
+    if (op == A64OpSTPXi || op == A64OpLDPXi)
     {
-      BufFormat(_out, ", #0x%x", (unsigned)offsetBytes);
+      A64PrintAddress(_out, _insn->rn, offsetBytes);
     }
-    BufAppendText(_out, "]");
+    else
+    {
+      A64PrintIndexed(_out, _insn->rn, offsetBytes, op == A64OpLDPXpost);
+    }
     break;
   }
+  case A64FormPrePost:
+    BufFormat(_out, "%s\t", mnemonic);
+    A64PrintReg(_out, _insn->rd, true, false);
+    BufAppendText(_out, ", ");
+    A64PrintIndexed(_out, _insn->rn, (i32)_insn->imm, op == A64OpLDRXpost);
+    break;
+  case A64FormCall:
+    NC_ASSERT(_func != nullptr && _func->callees != nullptr);
+    BufFormat(_out, "%s\t%s", mnemonic, _func->callees[_insn->imm].name);
+    break;
   case A64FormNone:
     BufAppendText(_out, mnemonic);
     break;

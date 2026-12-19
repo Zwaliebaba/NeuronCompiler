@@ -145,6 +145,16 @@ bool DriverParseOptions(int _argc, const char* const* _argv, Diag* _diag, Driver
   return _diag->errorCount == errorsBefore;
 }
 
+/* One .pdata entry: the function's symbol and either packed unwind data or an offset in .xdata. */
+typedef struct DriverUnwind
+{
+  u32 symbol;
+  u32 data;
+  bool isPacked;
+} DriverUnwind;
+
+typedef VEC(DriverUnwind) DriverUnwindVec;
+
 static void DriverListFunction(Buf* _listing, const char* _name, bool _isStatic, const A64Func* _func, u32 _offsetBytes)
 {
   if (!_isStatic)
@@ -157,7 +167,7 @@ static void DriverListFunction(Buf* _listing, const char* _name, bool _isStatic,
     const A64Insn* insn = &_func->insns.items[i];
     u32 start = _listing->sizeBytes;
     BufAppendText(_listing, "\t");
-    A64Print(insn, _listing);
+    A64Print(_func, insn, _listing);
     u32 width = _listing->sizeBytes - start + 7u; /* the tab counts as eight columns */
     BufAppendText(_listing, " ");
     for (u32 column = width + 1u; column < 40u; column++)
@@ -165,6 +175,51 @@ static void DriverListFunction(Buf* _listing, const char* _name, bool _isStatic,
       BufAppendText(_listing, " ");
     }
     BufFormat(_listing, "// %06x: %08x\n", (unsigned)(_offsetBytes + 4u * i), (unsigned)A64Encode(insn));
+  }
+  /* Comments start in the first column, so they are not mistaken for instructions (Design/09 §4). */
+  if (_func->unwindKind == (u8)A64UnwindKindPacked)
+  {
+    BufFormat(_listing, "// unwind %s: frame %u bytes, packed %08x\n", _name, (unsigned)_func->frameBytes, (unsigned)_func->packedUnwind);
+  }
+  else if (_func->unwindKind == (u8)A64UnwindKindFull)
+  {
+    BufFormat(_listing, "// unwind %s: frame %u bytes, .xdata", _name, (unsigned)_func->frameBytes);
+    for (u32 w = 0; w < _func->xdataWordCount; w++)
+    {
+      BufFormat(_listing, " %08x", (unsigned)_func->xdata[w]);
+    }
+    BufAppendText(_listing, "\n");
+  }
+}
+
+/* Writes .xdata and .pdata for the functions that have frames (Design/08 §4, Design/09 §4). */
+static void DriverWriteUnwind(CoffObject* _object, const DriverUnwindVec* _unwinds, const Buf* _xdata)
+{
+  u32 sectionFlags = IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ | IMAGE_SCN_ALIGN_4BYTES;
+  u16 xdataSection = 0;
+  if (_xdata->sizeBytes != 0)
+  {
+    xdataSection = CoffAddSection(_object, ".xdata", sectionFlags);
+    BufAppend(CoffSectionData(_object, xdataSection), _xdata->bytes, _xdata->sizeBytes);
+  }
+  if (_unwinds->count == 0)
+  {
+    return;
+  }
+  u16 pdataSection = CoffAddSection(_object, ".pdata", sectionFlags);
+  Buf* pdata = CoffSectionData(_object, pdataSection);
+  for (u32 i = 0; i < _unwinds->count; i++)
+  {
+    const DriverUnwind* unwind = &_unwinds->items[i];
+    u32 entryOffset = pdata->sizeBytes;
+    BufAppendU32(pdata, 0); /* BeginAddress: the function's RVA */
+    BufAppendU32(pdata, unwind->data);
+    CoffAddReloc(_object, pdataSection, entryOffset, IMAGE_REL_ARM64_ADDR32NB, unwind->symbol, false);
+    if (!unwind->isPacked)
+    {
+      /* The RVA of the record: the .xdata section's plus the offset stored in place. */
+      CoffAddReloc(_object, pdataSection, entryOffset + 4u, IMAGE_REL_ARM64_ADDR32NB, xdataSection, true);
+    }
   }
 }
 
@@ -190,6 +245,18 @@ bool DriverCompile(const DriverOptions* _options, const char* _fileName, const u
   u16 textSection =
     CoffAddSection(&object, ".text", IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_READ | IMAGE_SCN_ALIGN_4BYTES);
   BufFormat(_listing, "// ncc %s listing of %s for %s\n\t.text\n", NCC_VERSION, _fileName, NCC_TARGET);
+  /* A symbol for every definition first, in order, so that a call finds its callee whether it is
+   * defined before or after the caller; the values are set as the functions are emitted. */
+  for (const AstDecl* decl = unit.decls; decl != nullptr; decl = decl->next)
+  {
+    if (decl->isDefinition)
+    {
+      u8 storageClass = decl->isStatic ? (u8)IMAGE_SYM_CLASS_STATIC : (u8)IMAGE_SYM_CLASS_EXTERNAL;
+      (void)CoffAddSymbol(&object, decl->name, 0, textSection, (u16)IMAGE_SYM_DTYPE_FUNCTION_TYPE, storageClass);
+    }
+  }
+  DriverUnwindVec unwinds = {0};
+  Buf xdata = {0};
   bool ok = true;
   for (const AstDecl* decl = unit.decls; decl != nullptr; decl = decl->next)
   {
@@ -205,17 +272,47 @@ bool DriverCompile(const DriverOptions* _options, const char* _fileName, const u
     A64Func func;
     A64FuncInit(&func);
     A64Select(&nir, &funcArena, &func);
-    if (A64Allocate(&func, &funcArena, _diag, _fileName, decl->name))
+    A64Allocate(&func, &funcArena);
+    if (A64FinishFrame(&func, _diag, _fileName, decl->name))
     {
       Buf* code = CoffSectionData(&object, textSection);
       u32 offsetBytes = code->sizeBytes;
       DriverListFunction(_listing, decl->name, decl->isStatic != 0, &func, offsetBytes);
       for (u32 i = 0; i < func.insns.count; i++)
       {
-        BufAppendU32(code, A64Encode(&func.insns.items[i]));
+        const A64Insn* insn = &func.insns.items[i];
+        BufAppendU32(code, A64Encode(insn));
+        if (insn->op == (u16)A64OpBL)
+        {
+          /* A callee not defined here is an external symbol, added on its first call (Design/08 §3). */
+          const char* callee = func.callees[insn->imm].name;
+          u32 symbol = 0;
+          if (!CoffFindSymbol(&object, callee, &symbol))
+          {
+            symbol =
+              CoffAddSymbol(&object, callee, 0, (u16)IMAGE_SYM_UNDEFINED, (u16)IMAGE_SYM_DTYPE_FUNCTION_TYPE, (u8)IMAGE_SYM_CLASS_EXTERNAL);
+          }
+          CoffAddReloc(&object, textSection, offsetBytes + 4u * i, IMAGE_REL_ARM64_BRANCH26, symbol, false);
+        }
       }
-      u8 storageClass = decl->isStatic ? (u8)IMAGE_SYM_CLASS_STATIC : (u8)IMAGE_SYM_CLASS_EXTERNAL;
-      CoffAddSymbol(&object, decl->name, offsetBytes, textSection, (u16)IMAGE_SYM_DTYPE_FUNCTION_TYPE, storageClass);
+      u32 self = 0;
+      bool found = CoffFindSymbol(&object, decl->name, &self);
+      NC_ASSERT(found);
+      CoffGetSymbol(&object, self)->value = offsetBytes;
+      if (func.unwindKind == (u8)A64UnwindKindPacked)
+      {
+        DriverUnwind unwind = {self, func.packedUnwind, true};
+        VEC_PUSH(&unwinds, unwind);
+      }
+      else if (func.unwindKind == (u8)A64UnwindKindFull)
+      {
+        DriverUnwind unwind = {self, xdata.sizeBytes, false};
+        VEC_PUSH(&unwinds, unwind);
+        for (u32 w = 0; w < func.xdataWordCount; w++)
+        {
+          BufAppendU32(&xdata, func.xdata[w]);
+        }
+      }
     }
     else
     {
@@ -225,6 +322,10 @@ bool DriverCompile(const DriverOptions* _options, const char* _fileName, const u
     NirFree(&nir);
     ArenaRelease(&funcArena);
   }
+
+  DriverWriteUnwind(&object, &unwinds, &xdata);
+  VEC_FREE(&unwinds);
+  BufFree(&xdata);
 
   /* The default-library directives cl.exe writes for the selected CRT (Design/08 §2). */
   u16 directives = CoffAddSection(&object, ".drectve", IMAGE_SCN_LNK_INFO | IMAGE_SCN_LNK_REMOVE | IMAGE_SCN_ALIGN_1BYTES);

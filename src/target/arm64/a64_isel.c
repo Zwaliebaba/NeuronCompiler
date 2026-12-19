@@ -7,6 +7,7 @@ typedef struct Isel
 {
   const NirFunc* nir;
   A64Func* func;
+  Arena* arena;
   u32* vregs;      /* the virtual register holding each NIR value, or 0 */
   u32* useCounts;  /* uses by live values */
   bool* live;      /* the value contributes to the result */
@@ -164,17 +165,19 @@ static void IselAnalyze(Isel* _isel)
   for (u32 i = count; i-- > 1u;)
   {
     const NirValue* value = &nir->values.items[i];
-    if (value->op == (u8)NirOpRet)
+    if (value->op == (u8)NirOpRet || value->op == (u8)NirOpCall)
     {
-      _isel->live[i] = true; /* the only operation with an effect in the first slice */
+      _isel->live[i] = true; /* the operations with an effect */
     }
     if (!_isel->live[i])
     {
       continue;
     }
-    for (u32 k = 0; k < NIR_MAX_OPERANDS; k++)
+    const u32* operands = nullptr;
+    u32 operandCount = NirOperands(nir, value, &operands);
+    for (u32 k = 0; k < operandCount; k++)
     {
-      u32 operand = value->operands[k];
+      u32 operand = operands[k];
       if (operand != NIR_NONE)
       {
         _isel->live[operand] = true;
@@ -383,6 +386,45 @@ static void IselExtend(Isel* _isel, const NirValue* _value, u32 _rd)
   }
 }
 
+/* A call (Design/07 §3): every argument is computed first, so that nothing is evaluated between the
+ * moves into x0–x7 and the BL; the ninth argument on goes to an 8-byte slot of the outgoing area at
+ * [sp]; the result arrives in x0. */
+static void IselCall(Isel* _isel, const NirValue* _value, u32 _rd)
+{
+  const u32* args = nullptr;
+  u32 argCount = NirOperands(_isel->nir, _value, &args);
+  u32* regs = ARENA_NEW_ARRAY(_isel->arena, u32, argCount + 1u);
+  for (u32 j = 0; j < argCount; j++)
+  {
+    regs[j] = IselUse(_isel, args[j], true);
+  }
+  for (u32 j = A64_ARG_REGS; j < argCount; j++)
+  {
+    bool is64 = IselIs64(_isel, args[j]);
+    A64Insn* store = IselEmit(_isel, is64 ? A64OpSTRXui : A64OpSTRWui, regs[j], A64_REG_ZR, A64_REG_ZR);
+    store->imm = 8u * (j - A64_ARG_REGS) / (is64 ? 8u : 4u);
+  }
+  u32 regArgCount = argCount < A64_ARG_REGS ? argCount : (u32)A64_ARG_REGS;
+  for (u32 j = 0; j < regArgCount; j++)
+  {
+    IselEmitCopy(_isel, IselIs64(_isel, args[j]), j, regs[j]);
+  }
+  A64Insn* call = IselEmit(_isel, A64OpBL, A64_REG_ZR, A64_REG_ZR, A64_REG_ZR);
+  call->imm = (u32)_value->imm;
+  call->argRegCount = (u8)regArgCount;
+  A64Func* func = _isel->func;
+  func->hasCalls = true;
+  if (argCount > A64_ARG_REGS)
+  {
+    u32 outgoingBytes = (8u * (argCount - A64_ARG_REGS) + 15u) & ~15u; /* sp stays 16-byte aligned */
+    func->outgoingBytes = outgoingBytes > func->outgoingBytes ? outgoingBytes : func->outgoingBytes;
+  }
+  if (_rd != 0)
+  {
+    IselEmitCopy(_isel, _value->type == (u8)NirTypeI64, _rd, 0);
+  }
+}
+
 static void IselValueInsns(Isel* _isel, u32 _index)
 {
   const NirValue* value = IselValue(_isel, _index);
@@ -393,7 +435,7 @@ static void IselValueInsns(Isel* _isel, u32 _index)
     return; /* materialized at each use */
   }
   u32 rd = 0;
-  if (op != NirOpRet)
+  if (op != NirOpRet && value->type != (u8)NirTypeVoid)
   {
     rd = IselNewVreg(_isel);
     _isel->vregs[_index] = rd;
@@ -411,10 +453,11 @@ static void IselValueInsns(Isel* _isel, u32 _index)
     }
     else
     {
-      /* The caller's outgoing area, at [sp] on entry: the first slice never moves sp (Design/06 §3). */
-      u32 offsetBytes = 8u * (index - 8u);
+      /* The caller's outgoing area, at [sp] on entry. The frame decides the base and the scaled offset
+       * once its size is known (Design/09 §3). */
       A64Insn* insn = IselEmit(_isel, is64 ? A64OpLDRXui : A64OpLDRWui, rd, A64_REG_ZR, A64_REG_ZR);
-      insn->imm = offsetBytes / (is64 ? 8u : 4u);
+      insn->imm = 8u * (index - 8u);
+      insn->flags = A64_FLAG_INCOMING;
     }
     break;
   }
@@ -514,6 +557,9 @@ static void IselValueInsns(Isel* _isel, u32 _index)
   case NirOpTrunc:
     IselEmitCopy(_isel, false, rd, IselUse(_isel, a, true));
     break;
+  case NirOpCall:
+    IselCall(_isel, value, rd);
+    break;
   case NirOpRet:
     if (a != NIR_NONE)
     {
@@ -534,6 +580,8 @@ void A64Select(const NirFunc* _nir, Arena* _arena, A64Func* _func)
   memset(&isel, 0, sizeof isel);
   isel.nir = _nir;
   isel.func = _func;
+  isel.arena = _arena;
+  _func->callees = _nir->callees.items;
   isel.vregs = ARENA_NEW_ARRAY(_arena, u32, count);
   isel.useCounts = ARENA_NEW_ARRAY(_arena, u32, count);
   isel.live = ARENA_NEW_ARRAY(_arena, bool, count);

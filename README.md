@@ -7,9 +7,10 @@ emits COFF objects for `link.exe` from Visual Studio 2026. The design is in
 ## Status
 
 The tree was restarted from scratch on 2026-12-18. Milestone M1 of the
-[roadmap](Design/15-roadmap.md) is in progress: the whole pipeline exists for an
-integer subset of C in a single block, which is what the first executable test,
-`Mix`, needs. What `ncc` accepts is tracked clause by clause in the
+[roadmap](Design/15-roadmap.md), the first executable test, is done, and M3 is in
+progress: the whole pipeline exists for an integer subset of C in a single block,
+with calls in both directions with MSVC, stack frames, spilling and the `.pdata`
+and `.xdata` unwind records. What `ncc` accepts is tracked clause by clause in the
 [conformance matrix](Design/17-conformance-matrix.md); anything else is rejected
 with a stable diagnostic and no object is written.
 
@@ -17,11 +18,11 @@ with a stable diagnostic and no object is written.
 |-----------|-------|--------------|
 | Core library | `src/core` | Arenas, vectors, byte buffers, the Windows OS layer, diagnostics in MSVC format |
 | Front end | `src/front` | Lexer, recursive-descent parser, typed AST, semantic checks |
-| NIR | `src/ir` | Typed SSA in one block, lowering from the AST with constant folding |
-| ARM64 back end | `src/target/arm64` | Instruction selection, linear-scan allocation, the encoder and the listing, all from `arm64.def` |
-| COFF writer | `src/obj/coff` | `IMAGE_FILE_MACHINE_ARM64` objects with `.text` and `.drectve` |
+| NIR | `src/ir` | Typed SSA in one block, with calls; lowering from the AST with constant folding |
+| ARM64 back end | `src/target/arm64` | Instruction selection, linear-scan allocation with spilling, frames and unwind data, the encoder and the listing, all from `arm64.def` |
+| COFF writer | `src/obj/coff` | `IMAGE_FILE_MACHINE_ARM64` objects with `.text`, `.xdata`, `.pdata`, `.drectve`, relocations and external symbols |
 | Driver | `src/driver` | `cl.exe`-style options: `/c`, `/std:c23`, `/std:c2y`, `/Od`, `/O2`, `/MT[d]`, `/MD[d]`, `/FA`, `/Fa`, `/Fo`, `-S` |
-| Tools | `src/tools` | `ncc-listing-diff` compares a listing with `llvm-objdump`; `ncc-check-tree` is the tree checker |
+| Tools | `src/tools` | `ncc-listing-diff` compares a listing with `llvm-objdump`; `ncc-uwcheck` checks unwind data against `RtlVirtualUnwind`; `ncc-check-tree` is the tree checker |
 
 Not yet: control flow, calls, frames and unwind data, memory, the preprocessor,
 CodeView and self-hosting.

@@ -26,7 +26,9 @@ These hold for every component. Changing one is a decision of its own, recorded 
 | [03](03-front-end.md) | Front end: source, lexer, parser, semantic analysis |
 | [05](05-ir.md) | NIR, the typed SSA intermediate representation |
 | [06](06-arm64-backend.md) | ARM64 back end: instruction selection, register allocation, encoding, listing |
+| [07](07-windows-arm64-abi.md) | The Windows ARM64 ABI subset: registers, arguments, calls |
 | [08](08-coff-object-writer.md) | COFF object writer |
+| [09](09-frames-and-unwind.md) | Frames, prologues and epilogues, `.pdata` and `.xdata` |
 | [12](12-driver.md) | Driver, options and diagnostics |
 | [13](13-self-hosting-bootstrap.md) | Self-hosting bootstrap, NC-Boot and the OS layer |
 | [14](14-testing-strategy.md) | Testing strategy and oracles |
@@ -34,4 +36,4 @@ These hold for every component. Changing one is a decision of its own, recorded 
 | [16](16-open-questions.md) | Decision log and open questions |
 | [17](17-conformance-matrix.md) | Language, header and runtime conformance matrix |
 
-Numbers missing from the list are reserved for components not yet specified: 04 MSVC compatibility, 07 Windows ARM64 ABI, 09 unwind and SEH, 10 CodeView, 11 runtime and headers.
+Numbers missing from the list are reserved for components not yet specified: 04 MSVC compatibility, 10 CodeView, 11 runtime and headers. Structured exception handling will extend 09.

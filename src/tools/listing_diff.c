@@ -1,6 +1,7 @@
 /* listing_diff.c — compares an ncc listing with llvm-objdump's disassembly of the same object, so the
  * listing is checked against an independent disassembler (Design/06 §5, compiler_prompt.md). Each
- * instruction must agree in offset, encoding and text. Not part of ncc.
+ * instruction must agree in offset, encoding and text, except that a bl names its callee in the listing
+ * and its relocated target in the disassembly, so only the mnemonic of a bl is compared. Not part of ncc.
  *
  *   ncc-listing-diff <listing.asm> <objdump.txt>
  *
@@ -128,6 +129,15 @@ static bool ListingDiffParseObjdump(const char* _line, ListingDiffEntry* _entry)
   return true;
 }
 
+static bool ListingDiffSameText(const char* _listing, const char* _objdump)
+{
+  if (strncmp(_listing, "bl ", 3) == 0 && strncmp(_objdump, "bl ", 3) == 0)
+  {
+    return true;
+  }
+  return strcmp(_listing, _objdump) == 0;
+}
+
 /* Reads every entry of one file into `_entries`; returns the count, or -1 if the file cannot be read. */
 static int ListingDiffRead(const char* _path, bool _isListing, ListingDiffEntry* _entries)
 {
@@ -178,7 +188,7 @@ int main(int argc, char** argv)
       {
         const ListingDiffEntry* a = &listing[i];
         const ListingDiffEntry* b = &objdump[i];
-        if (a->offsetBytes != b->offsetBytes || a->word != b->word || strcmp(a->text, b->text) != 0)
+        if (a->offsetBytes != b->offsetBytes || a->word != b->word || !ListingDiffSameText(a->text, b->text))
         {
           printf("ncc-listing-diff: %06x %08x '%s' differs from objdump %06x %08x '%s'\n", (unsigned)a->offsetBytes, (unsigned)a->word,
                  a->text, (unsigned)b->offsetBytes, (unsigned)b->word, b->text);
