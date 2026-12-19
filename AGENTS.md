@@ -243,7 +243,7 @@ rem From vcvarsall.bat arm64_x64; then run tests\windows\accept.cmd from an arm6
 rem BUILD=build-asan and UWCHECK set to an ARM64 build's ncc-uwcheck.exe.
 set BUILD=build-asan
 set HOST=x64
-set OPT=/fsanitize=address
+set OPT=/fsanitize=address /Z7
 build.cmd test
 ```
 

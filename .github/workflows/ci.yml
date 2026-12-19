@@ -162,7 +162,7 @@ jobs:
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" arm64_x64 || exit /b 1
           set "BUILD=build-asan"
           set "HOST=x64"
-          set "OPT=/fsanitize=address"
+          set "OPT=/fsanitize=address /Z7"
           call build.cmd test || exit /b 1
           for /f "delims=" %%i in ('where clang_rt.asan_dynamic-x86_64.dll 2^>nul') do echo ASAN_DLL_DIR=%%~dpi>> "%GITHUB_ENV%"
       - name: MSVC AddressSanitizer acceptance (x64-hosted ncc, ARM64 output, Q-31)

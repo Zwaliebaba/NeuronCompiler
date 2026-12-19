@@ -665,8 +665,10 @@ static void UwCheckFunction(UwRun* _run, const UwObject* _object, const UwFuncti
   }
 }
 
-/* The byte of the unwind data that the self-test corrupts: FrameSize's low bit in a packed word, or the
- * first unwind code of an .xdata record (the outermost allocation of the prologue). */
+/* The byte of the unwind data that the self-test corrupts, and the bit to flip: FrameSize's low bit in a
+ * packed word, or in an .xdata record the size of the frame record's allocation, the code after set_fp.
+ * The record's earlier codes allocate the outgoing area, which set_fp makes irrelevant to the unwinder:
+ * corrupting them cannot be detected, and must not be. */
 static uint8_t* UwCorruptionSite(const UwObject* _object, const UwFunction* _function, uint8_t* _mask)
 {
   if ((_function->entry->UnwindData & 3u) != 0)
@@ -675,19 +677,33 @@ static uint8_t* UwCorruptionSite(const UwObject* _object, const UwFunction* _fun
     return (uint8_t*)&_function->entry->UnwindData + 2;
   }
   uint32_t record = _function->entry->UnwindData;
-  if ((uint64_t)record + 8u > _object->imageBytes)
+  if (_object->image == nullptr || (uint64_t)record + 8u > _object->imageBytes)
   {
     return nullptr;
   }
-  uint32_t header = UwRead32(_object->image + record);
+  uint8_t* image = _object->image;
+  uint32_t header = UwRead32(image + record);
   uint32_t epilogueWords = ((header >> 21) & 1u) != 0 ? 0u : (header >> 22) & 0x1Fu;
   uint32_t codeOffset = record + 4u + 4u * epilogueWords;
-  if ((header >> 22) == 0 || (uint64_t)codeOffset + 1u > _object->imageBytes)
+  uint32_t codeBytes = 4u * (header >> 27);
+  if ((header >> 22) == 0 || (uint64_t)codeOffset + codeBytes > _object->imageBytes)
   {
     return nullptr; /* an extended header: not written by ncc */
   }
-  *_mask = 0x01;
-  return _object->image + codeOffset;
+  for (uint32_t k = 0; k + 1u < codeBytes; k++)
+  {
+    if (image[codeOffset + k] == 0xE1u) /* set_fp */
+    {
+      uint32_t site = codeOffset + k + 1u;
+      if ((image[site] & 0xF8u) == 0xC0u && k + 2u < codeBytes)
+      {
+        site++; /* alloc_m: its low byte */
+      }
+      *_mask = 0x01;
+      return image + site;
+    }
+  }
+  return nullptr;
 }
 
 /* Proves that the check can fail: every function's unwind data is corrupted in turn, and each corruption
